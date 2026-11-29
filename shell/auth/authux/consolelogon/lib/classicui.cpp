@@ -18,7 +18,7 @@ namespace
 	ClassicUI* g_ui = nullptr;
 	const wchar_t c_className[] = L"AuthUX98 Logon Window";
 
-	const UINT_PTR c_revealTimer = 1;
+	const UINT_PTR c_unlockTimer = 1;
 
 	LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 	{
@@ -34,10 +34,10 @@ namespace
 			return 0;
 		}
 		case WM_TIMER:
-			if (wParam == c_revealTimer && g_ui)
+			if (wParam == c_unlockTimer && g_ui)
 			{
-				KillTimer(window, c_revealTimer);
-				g_ui->RevealText();
+				KillTimer(window, c_unlockTimer);
+				g_ui->Unlock();
 			}
 			return 0;
 		case WM_KEYDOWN:
@@ -121,6 +121,7 @@ void ClassicUI::Destroy()
 void ClassicUI::ClearAccounts()
 {
 	Win98Dialog::Close();
+	m_securityCompletion.reset();
 	m_accounts.clear();
 	m_current = -1;
 }
@@ -135,7 +136,7 @@ void ClassicUI::ShowAccounts()
 {
 	m_current = -1;
 	m_state = {};
-	SetBackdrop(L"", false, 0);
+	SetBackdrop(L"", false);
 	// Replaced straight away if an account gets chosen for the user
 	Win98Dialog::ShowLogon();
 }
@@ -157,46 +158,36 @@ HRESULT ClassicUI::ShowAccount(const ComPtr<LCPD::ICredential>& credential)
 	RETURN_HR_MSG(E_FAIL, "no account for the selected credential");
 }
 
-// 98 showed nothing but the desktop colour while locked, any key asks to sign in
+// 98 had no lock screen, it asked for the password straight away. Asking is left
+// a moment so the request for the lock has finished, and a key or click asks again
 void ClassicUI::ShowLockedScreen()
 {
 	Win98Dialog::Close();
+	m_securityCompletion.reset();
 	m_state = {};
-
-	const UINT id = m_currentReason == LC::LogonUIRequestReason_LogonUIUnlock ? 12002 : 12007;
-	WCHAR text[256] = {};
-	LoadStringW(HINST_THISCOMPONENT, id, text, ARRAYSIZE(text));
-	SetBackdrop(text, true, 2000);
+	SetBackdrop(L"", true);
 	SetForegroundWindow(m_window);
+	SetTimer(m_window, c_unlockTimer, 300, nullptr);
 }
 
 void ClassicUI::ShowStatusMessage(const wchar_t* message)
 {
 	Win98Dialog::Close();
+	m_securityCompletion.reset();
 	std::wstring text = message ? message : L"";
 
-	// Progress, such as updates being installed, is said at once. Anything else
-	// only if it drags on
-	const bool progress = text.find(L'%') != std::wstring::npos;
-	SetBackdrop(text, false, progress ? 0 : 8000);
-	if (progress)
-		RevealText();
+	// 98 showed no messages here. Progress is the exception, so that nobody turns
+	// the computer off while updates are being installed
+	if (text.find(L'%') == std::wstring::npos)
+		text.clear();
+	SetBackdrop(text, false);
 }
 
-void ClassicUI::SetBackdrop(const std::wstring& text, bool locked, UINT revealAfter)
+void ClassicUI::SetBackdrop(const std::wstring& text, bool locked)
 {
 	m_text = text;
 	m_locked = locked;
-	m_textShown = false;
-	KillTimer(m_window, c_revealTimer);
-	if (revealAfter)
-		SetTimer(m_window, c_revealTimer, revealAfter, nullptr);
-	InvalidateRect(m_window, nullptr, TRUE);
-}
-
-void ClassicUI::RevealText()
-{
-	m_textShown = true;
+	KillTimer(m_window, c_unlockTimer);
 	InvalidateRect(m_window, nullptr, TRUE);
 }
 
@@ -233,7 +224,7 @@ void ClassicUI::Paint(HDC dc)
 		DeleteDC(memory);
 	}
 
-	if (m_textShown && !m_text.empty())
+	if (!m_text.empty())
 	{
 		SetBkMode(dc, TRANSPARENT);
 		SetTextColor(dc, RGB(255, 255, 255));
@@ -254,9 +245,17 @@ void ClassicUI::ShowSecurityOptions(LC::LogonUISecurityOptions options,
 	WI::AsyncDeferral<WI::CMarshaledInterfaceResult<LC::ILogonUISecurityOptionsResult>> completion)
 {
 	UNREFERENCED_PARAMETER(options); // Close Program offers none of them
+
+	// As its warning says, Ctrl+Alt+Del a second time restarts the computer
+	if (m_securityCompletion)
+	{
+		ShutDownNow(SHUTDOWN_RESTART | SHUTDOWN_FORCE_SELF);
+		return;
+	}
+
 	m_securityCompletion = std::make_unique<decltype(completion)>(completion);
 	m_state = {};
-	SetBackdrop(L"", false, 0);
+	SetBackdrop(L"", false);
 	Win98Dialog::ShowCloseProgram();
 }
 
@@ -441,4 +440,19 @@ void ClassicUI::StandBy()
 {
 	if (EnableShutdownPrivilege())
 		LOG_LAST_ERROR_IF(!SetSuspendState(FALSE, FALSE, FALSE));
+}
+
+// The name 98 filled in for you, the last one that was typed
+std::wstring ClassicUI::LastUser()
+{
+	WCHAR name[256] = {};
+	DWORD size = sizeof(name);
+	RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\AuthUX", L"LastUser", RRF_RT_REG_SZ, nullptr, name, &size);
+	return name;
+}
+
+void ClassicUI::RememberUser(const std::wstring& name)
+{
+	LOG_IF_WIN32_ERROR(RegSetKeyValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\AuthUX", L"LastUser", REG_SZ,
+		name.c_str(), static_cast<DWORD>((name.size() + 1) * sizeof(wchar_t))));
 }

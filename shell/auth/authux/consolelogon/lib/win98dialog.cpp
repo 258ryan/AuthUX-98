@@ -311,9 +311,10 @@ namespace
 
 			// As in 98, the name is always typed or edited here
 			const bool named = screen->credential && !screen->userNameField;
-			SetDlgItemTextW(dialog, g_layout->userName, named ? screen->userName.c_str() : L"");
+			const std::wstring name = named ? screen->userName : ClassicUI::LastUser();
+			SetDlgItemTextW(dialog, g_layout->userName, name.c_str());
 			SendDlgItemMessageW(dialog, g_layout->password, EM_LIMITTEXT, 127, 0);
-			SetFocus(GetDlgItem(dialog, named ? g_layout->password : g_layout->userName));
+			SetFocus(GetDlgItem(dialog, name.empty() ? g_layout->userName : g_layout->password));
 			break;
 		}
 		case Kind::ChangePassword:
@@ -429,9 +430,6 @@ namespace
 					if (index < 0)
 						return TRUE;
 					DWORD process = static_cast<DWORD>(SendMessageW(list, LB_GETITEMDATA, index, 0));
-					if (MessageBoxW(dialog, L"End this program? Unsaved information in it will be lost.",
-						L"Close Program", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
-						return TRUE;
 					if (!EndTaskAsUser(process))
 						MessageBoxW(dialog, L"This program could not be ended.", L"Close Program", MB_OK | MB_ICONERROR);
 					EndDialog(dialog, IDCANCEL);
@@ -717,6 +715,9 @@ namespace
 		case Kind::Fields:
 			if (result == IDOK)
 			{
+				if (screen.kind == Kind::Logon && !screen.typedName.empty())
+					ClassicUI::RememberUser(screen.typedName);
+
 				// A name that is not this account's goes to the account it names
 				if (screen.kind == Kind::Logon && !screen.userNameField
 					&& (!screen.credential || _wcsicmp(screen.typedName.c_str(), screen.userName.c_str()) != 0))

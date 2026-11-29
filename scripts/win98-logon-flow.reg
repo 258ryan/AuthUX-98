@@ -1,0 +1,12 @@
+Windows Registry Editor Version 5.00
+
+; Windows settings that make logging on work as it did in Windows 98
+
+; Type the user name on the logon dialog instead of choosing an account
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System]
+"dontdisplaylastusername"=dword:00000001
+"EnableFirstLogonAnimation"=dword:00000000
+
+; No lock screen in front of the logon dialog
+[HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\Personalization]
+"NoLockScreen"=dword:00000001

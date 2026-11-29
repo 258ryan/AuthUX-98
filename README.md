@@ -49,11 +49,15 @@ The screen follows Windows 98's own sequence:
 | Moment | Shown |
 |---|---|
 | Logon | Desktop colour and the 98 logon dialog. Type the user name and password; **Cancel** opens Shut Down Windows |
-| Locked | Desktop colour. Any key or **Ctrl+Alt+Del** asks to log on |
-| Ctrl+Alt+Del while logged on | Close Program |
-| Logging on and off | Desktop colour. Text appears only for update progress or a long wait |
+| Locked | The logon dialog straight away. A key or click asks again |
+| Ctrl+Alt+Del while logged on | Close Program. **End Task** ends at once, a second Ctrl+Alt+Del restarts |
+| Logging on and off | Desktop colour. Text appears only for update progress |
 | Shutting down or restarting | The 98 "shutting down" picture |
 | Errors | Message boxes |
+
+Import `win98-logon-flow.reg` as administrator so that Windows asks for a user
+name and password as 98 did. `undo-logon-flow.reg` reverses it. The last name
+typed is filled in next time.
 
 Optional files, each from your own copy of Windows 98, placed in
 `C:\Windows\System32` under these names:

@@ -61,16 +61,17 @@ public:
 	// What the window does
 	void Paint(HDC dc);
 	void Unlock();
-	void RevealText();
+
+	static std::wstring LastUser();
+	static void RememberUser(const std::wstring& name);
 
 private:
 	HWND m_window = nullptr;
 	std::vector<ClassicAccount> m_accounts;
 	int m_current = -1;
 
-	// Text drawn on the bare screen, only once there has been a wait worth explaining
+	// Update progress drawn on the bare screen
 	std::wstring m_text;
-	bool m_textShown = false;
 	bool m_locked = false;
 	HBITMAP m_shutdownPicture = nullptr; // %SystemRoot%\System32\logow98.bmp
 
@@ -79,7 +80,7 @@ private:
 	std::wstring m_wantedName;
 	std::wstring m_wantedPassword;
 
-	void SetBackdrop(const std::wstring& text, bool locked, UINT revealAfter);
+	void SetBackdrop(const std::wstring& text, bool locked);
 	void ForgetTyped();
 
 	std::unique_ptr<WI::AsyncDeferral<WI::CMarshaledInterfaceResult<LC::ILogonUISecurityOptionsResult>>> m_securityCompletion;
