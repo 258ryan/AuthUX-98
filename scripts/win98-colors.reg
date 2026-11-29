@@ -1,0 +1,24 @@
+Windows Registry Editor Version 5.00
+
+; Colours of the account the logon screen runs as
+[HKEY_USERS\S-1-5-18\Control Panel\Colors]
+"ActiveTitle"="0 0 128"
+"GradientActiveTitle"="16 132 208"
+"TitleText"="255 255 255"
+"ButtonFace"="192 192 192"
+"ButtonHilight"="255 255 255"
+"ButtonLight"="192 192 192"
+"ButtonShadow"="128 128 128"
+"ButtonDkShadow"="0 0 0"
+"ButtonText"="0 0 0"
+"ButtonAlternateFace"="181 181 181"
+"Window"="255 255 255"
+"WindowText"="0 0 0"
+"WindowFrame"="0 0 0"
+"ActiveBorder"="192 192 192"
+"Hilight"="0 0 128"
+"HilightText"="255 255 255"
+"GrayText"="128 128 128"
+"Menu"="192 192 192"
+"MenuText"="0 0 0"
+"Background"="0 128 128"

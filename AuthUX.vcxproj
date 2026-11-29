@@ -186,6 +186,7 @@
     <ClCompile Include="shell\auth\authux\consolelogon\lib\restrictededit.cpp" />
     <ClCompile Include="shell\auth\authux\consolelogon\lib\userlist.cpp" />
     <ClCompile Include="shell\auth\authux\consolelogon\lib\usertileelement.cpp" />
+    <ClCompile Include="shell\auth\authux\consolelogon\lib\win98dialog.cpp" />
     <ClCompile Include="shell\auth\authux\consolelogon\lib\zoomableelement.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -228,6 +229,7 @@
     <ClInclude Include="shell\auth\authux\consolelogon\lib\restrictededit.h" />
     <ClInclude Include="shell\auth\authux\consolelogon\lib\userlist.h" />
     <ClInclude Include="shell\auth\authux\consolelogon\lib\usertileelement.h" />
+    <ClInclude Include="shell\auth\authux\consolelogon\lib\win98dialog.h" />
     <ClInclude Include="shell\auth\authux\consolelogon\lib\zoomableelement.h" />
   </ItemGroup>
   <ItemGroup>

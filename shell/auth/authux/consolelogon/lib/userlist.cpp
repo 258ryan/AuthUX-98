@@ -4,6 +4,7 @@
 #include "duiutil.h"
 #include "logonframe.h"
 #include "restrictededit.h"
+#include "win98dialog.h"
 #include "zoomableelement.h"
 
 DirectUI::IClassInfo* UserList::Class = nullptr;
@@ -251,7 +252,10 @@ static const int kDialogContentWidth = 420;
 HRESULT UserList::ZoomTile(CDUIUserTileElement* userTile)
 {
 	if (userTile->m_bTileZoomed)
+	{
+		Win98Dialog::Request(userTile);
 		return S_OK;
+	}
 
     DWORD cookie;
     StartDefer(&cookie);
@@ -361,6 +365,8 @@ HRESULT UserList::ZoomTile(CDUIUserTileElement* userTile)
     if (cookie)
         EndDefer(cookie);
 
+	Win98Dialog::Request(userTile);
+
 	return S_OK;
 }
 
@@ -368,6 +374,8 @@ HRESULT UserList::UnzoomList(CDUIUserTileElement* userTile)
 {
 	if (!userTile)
 		return E_INVALIDARG;
+
+	Win98Dialog::Close();
 
 	_ShowEnumeratedTilesWorker(-1);
 

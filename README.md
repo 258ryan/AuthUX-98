@@ -8,8 +8,8 @@ A Windows 98 SE styled logon screen for Windows 10: a teal desktop with a grey
 
 ## What it is
 
-This restyles a DirectUI logon screen. It is not `msgina.dll`, which Windows 10
-no longer loads. You still pick a user and then type the password.
+A restyled DirectUI logon screen that can show Windows 98's logon dialogs. It is
+not `msgina.dll`, which Windows 10 no longer loads.
 
 ## Install
 
@@ -20,6 +20,31 @@ no longer loads. You still pick a user and then type the password.
    [RunTI](https://github.com/aubymori/RunTI), and run `install.cmd`.
 4. Press **Ctrl+Alt+Del**. If the security screen fails to appear, run
    `uninstall.cmd` before signing out.
+
+## Windows 98 dialogs
+
+For password sign-in the screen can show Windows 98's own dialog, using your copy
+of its `mprserv.dll`. No Windows 98 files are part of this repository.
+
+1. Copy `C:\WINDOWS\SYSTEM\MPRSERV.DLL` from Windows 98 to
+   `C:\Windows\System32\mprserv98.dll` on Windows 10. Do not use the name
+   `mprserv.dll`.
+2. Choose a dialog with the `DWORD` value `Win98Dialog` under
+   `HKLM\SOFTWARE\AuthUX`:
+
+   | Value | Dialog |
+   |---|---|
+   | `2` (default) | Welcome to Windows |
+   | `13` | Enter Windows Password |
+   | `1` | Enter Network Password, with Domain |
+
+3. Import `win98-colors.reg` from a TrustedInstaller prompt for grey classic
+   controls.
+
+**Cancel** closes the dialog and shows the AuthUX screen underneath, which has
+shut down, user switching and the other sign-in options. Without the file, or for
+anything other than a single password or PIN box, only that screen is used.
+A PIN is typed into the box labelled Password.
 
 ## Recovery
 
@@ -42,5 +67,5 @@ builds on the ConsoleLogon decompilation, and on **dui70** (a submodule).
 Licensed under the GNU GPL version 3, see `LICENSE`.
 
 Changed from AuthUX on 2026-11-29: Windows 98 colours, fonts and dialog layout in
-`resources/authui*.xml`; plain teal background without branding; user list sized
+`resources/authui*.xml`; Windows 98 dialogs (`win98dialog.cpp`); plain teal background without branding; user list sized
 to the dialog; button text; build workflow and scripts.

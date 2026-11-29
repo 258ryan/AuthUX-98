@@ -26,7 +26,7 @@ jobs:
       run: |
         New-Item -ItemType Directory out | Out-Null
         Copy-Item x64/Release.VB/AuthUX.dll out/
-        Copy-Item scripts/*.cmd, LICENSE, README.md out/
+        Copy-Item scripts/*.cmd, scripts/*.reg, LICENSE, README.md out/
     - uses: actions/upload-artifact@v4
       with:
         name: AuthUX98-VB-x64

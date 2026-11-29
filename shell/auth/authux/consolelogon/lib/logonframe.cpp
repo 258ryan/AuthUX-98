@@ -6,6 +6,7 @@
 #include "logoninterfaces.h"
 #include "userlist.h"
 #include "usertileelement.h"
+#include "win98dialog.h"
 #include "backgroundfetcher.h"
 #include "duiutil.h"
 #include "logonguids.h"
@@ -650,6 +651,9 @@ void CLogonFrame::SetOptions(MessageOptionFlag optionsFlag)
 
 void CLogonFrame::_SelectMode(DirectUI::Element* elementToHost, bool isVisible)
 {
+	if (elementToHost != m_LogonUserList && elementToHost != m_PLAPUserList)
+		Win98Dialog::Close();
+
 	DWORD cookie = 0;
 	StartDefer(&cookie);
 
@@ -726,6 +730,8 @@ void CLogonFrame::SwitchToUserList(class UserList* userList)
 {
 	DWORD cookie;
 	StartDefer(&cookie);
+
+	Win98Dialog::Close();
 
 	m_activeUserList->HideAllTiles();
 
