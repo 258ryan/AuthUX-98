@@ -386,6 +386,8 @@ void CLogonFrame::ShowSecurityOptions(LC::LogonUISecurityOptions SecurityOptsFla
 	if (!bPastFirst)
 		m_Cancel->SetKeyFocus();
 
+	Win98Dialog::ShowSecurityOptions(static_cast<UINT>(SecurityOptsFlag));
+
 	if (cookie)
 		EndDefer(cookie);
 }
@@ -651,8 +653,7 @@ void CLogonFrame::SetOptions(MessageOptionFlag optionsFlag)
 
 void CLogonFrame::_SelectMode(DirectUI::Element* elementToHost, bool isVisible)
 {
-	if (elementToHost != m_LogonUserList && elementToHost != m_PLAPUserList)
-		Win98Dialog::Close();
+	Win98Dialog::Close();
 
 	DWORD cookie = 0;
 	StartDefer(&cookie);
@@ -691,6 +692,9 @@ void CLogonFrame::_SelectMode(DirectUI::Element* elementToHost, bool isVisible)
 	m_Window->SetEnabled(shouldEnable);
 	_SetSoftKeyboardAllowed(false);
 
+	if (Win98Dialog::Active())
+		HideDirectUI();
+
 	if (cookie)
 		EndDefer(cookie);
 }
@@ -721,6 +725,8 @@ void CLogonFrame::_DisplayStatusMessage(const wchar_t* message, bool showSpinner
 
 	SetContentAndAcc(m_StatusText, message);
 	SetOptions(MessageOptionFlag::None);
+
+	Win98Dialog::ShowStatus(message);
 
 	if (cookie)
 		EndDefer(cookie);
@@ -754,6 +760,9 @@ void CLogonFrame::SwitchToUserList(class UserList* userList)
 
 	userList->SetVisible(true);
 	userList->_SetUnzoomedWidth();
+
+	// Replaced straight away if an account gets chosen for the user
+	Win98Dialog::ShowUserList();
 
 	if (cookie)
 		EndDefer(cookie);
@@ -833,6 +842,10 @@ void CLogonFrame::ShowLockedScreen()
 	SetContentAndAcc(LockedSubMessage, L"");
 	SetActive(3);
 
+	WCHAR lockedText[256] = {};
+	LoadStringW(HINST_THISCOMPONENT, resId, lockedText, ARRAYSIZE(lockedText));
+	Win98Dialog::ShowStatus(lockedText);
+
 	if (cookie)
 		EndDefer(cookie);
 }
@@ -857,6 +870,14 @@ static bool LoadIconAsContent(DirectUI::Element* elm, const wchar_t* lpIconName)
 
 void CLogonFrame::_DisplayLogonDialog(const wchar_t* messageCaptionContent, const wchar_t* messageContent, UINT flags)
 {
+	if (Win98Dialog::Active())
+	{
+		_SelectMode(m_MessageFrame, true);
+		SetOptions(MessageOptionFlag::None);
+		Win98Dialog::ShowMessage(messageCaptionContent, messageContent, flags);
+		return;
+	}
+
 	LPWSTR iconId;
     int iconFlags = flags & 0xF0;
 	if (iconFlags == 16)
@@ -1161,6 +1182,69 @@ void CLogonFrame::_HandleShutdownChoices()
 	DestroyMenu(popupMenu);
 
 	_ShutdownCommon(choice);
+}
+
+void CLogonFrame::ShowDirectUI()
+{
+	m_Window->SetVisible(true);
+	m_Options->SetVisible(true);
+}
+
+void CLogonFrame::HideDirectUI()
+{
+	m_Window->SetVisible(false);
+	m_Options->SetVisible(false);
+}
+
+void CLogonFrame::ShutDownNow(DWORD flags)
+{
+	_ShutdownCommon(flags);
+}
+
+// The same as clicking the account's tile
+void CLogonFrame::SelectTile(CDUIUserTileElement* tile)
+{
+	if (!tile || !tile->m_dataSourceCredential.Get())
+		return;
+
+	ComPtr<IInspectable> inspectable;
+	LOG_IF_FAILED(tile->m_dataSourceCredential.As(&inspectable));
+	m_consoleUIManager->m_credProvDataModel->put_SelectedUserOrV1Credential(
+		tile->m_dataSourceUser.Get() ? tile->m_dataSourceUser.Get() : inspectable.Get());
+}
+
+// Cancels a request for credentials made by a running program, if that is why
+// the screen is up
+bool CLogonFrame::CancelCredentialRequest()
+{
+	if (m_currentReason != LC::LogonUIRequestReason_LogonUIChange)
+		return false;
+
+	if (m_consoleUIManager.Get() && m_consoleUIManager->m_requestCredentialsComplete.get())
+	{
+		ComPtr<LogonViewManager> manager = m_consoleUIManager;
+		LOG_IF_FAILED(BeginInvoke(manager->m_Dispatcher.Get(), [manager]() -> void
+		{
+			manager->m_requestCredentialsComplete->Complete(HRESULT_FROM_WIN32(ERROR_CANCELLED));
+			manager->ClearCredentialStateUIThread();
+			manager->m_requestCredentialsComplete.reset();
+		}));
+	}
+	return true;
+}
+
+// The button numbers are the ones LogonUI expects: OK, Cancel, Yes and No
+void CLogonFrame::AnswerMessage(int button)
+{
+	MessageOptionFlag flag = button == IDOK ? MessageOptionFlag::Ok
+		: button == IDYES ? MessageOptionFlag::Yes
+		: button == IDNO ? MessageOptionFlag::No
+		: MessageOptionFlag::Cancel;
+
+	if (m_MessageDisplayResultCompletion.get() != nullptr)
+		LOG_IF_FAILED(OnMessageOptionPressed(flag));
+	else
+		LOG_IF_FAILED(m_consoleUIManager->ShowCredentialView());
 }
 
 void CLogonFrame::_ShutdownCommon(DWORD choice)

@@ -45,6 +45,14 @@ public:
 
 	void ShowLockedScreen();
 
+	// For the classic dialogs in win98dialog.cpp
+	void ShowDirectUI();
+	void HideDirectUI();
+	void ShutDownNow(DWORD flags);
+	void SelectTile(class CDUIUserTileElement* tile);
+	bool CancelCredentialRequest();
+	void AnswerMessage(int button);
+
 	CLogonNativeHWNDHost* m_nativeHost;
 	DirectUI::Element* m_CurrentWindow = nullptr;
 	DirectUI::DUIXmlParser* m_xmlParser;

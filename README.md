@@ -41,10 +41,20 @@ of its `mprserv.dll`. No Windows 98 files are part of this repository.
 3. Import `win98-colors.reg` from a TrustedInstaller prompt for grey classic
    controls.
 
-**Cancel** closes the dialog and shows the AuthUX screen underneath, which has
-shut down, user switching and the other sign-in options. Without the file, or for
-anything other than a single password or PIN box, only that screen is used.
-A PIN is typed into the box labelled Password.
+For **Ctrl+Alt+Del**, copy `C:\WINDOWS\SYSTEM\KERNEL32.DLL` from Windows 98 to
+`C:\Windows\System32\kernel98.dll`. Never overwrite `kernel32.dll`.
+
+With `mprserv98.dll` present the DirectUI screen is hidden:
+
+| Screen | Shown as |
+|---|---|
+| Sign in | 98 logon dialog. **Cancel** lists the accounts, with **Shut Down** |
+| Change password | 98 Change Windows Password |
+| Ctrl+Alt+Del | 98 Close Program. **F1** offers lock, switch user, log off, change password and Task Manager. Without `kernel98.dll` that list is shown directly |
+| Status, messages, lock screen | Small classic dialogs |
+
+A PIN is typed into the box labelled Password. A sign-in method with choices to
+pick from falls back to the DirectUI screen.
 
 ## Recovery
 
