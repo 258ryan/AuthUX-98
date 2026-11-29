@@ -440,5 +440,5 @@ void ClassicUI::ShutDownNow(DWORD flags)
 void ClassicUI::StandBy()
 {
 	if (EnableShutdownPrivilege())
-		LOG_IF_WIN32_BOOL_FALSE(SetSuspendState(FALSE, FALSE, FALSE));
+		LOG_LAST_ERROR_IF(!SetSuspendState(FALSE, FALSE, FALSE));
 }

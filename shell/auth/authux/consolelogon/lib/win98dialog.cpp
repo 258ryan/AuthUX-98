@@ -700,13 +700,6 @@ namespace
 			return DialogBoxIndirectParamW(HINST_THISCOMPONENT, form.Get(), owner, DialogProc, param);
 		}
 
-		case Kind::Status:
-		{
-			Template form(L"Windows", 220, 40);
-			form.Add(Template::Static, SS_CENTER | SS_NOPREFIX, 10, 14, 200, 20, 0xFFFF, screen.text.c_str());
-			return DialogBoxIndirectParamW(HINST_THISCOMPONENT, form.Get(), owner, DialogProc, param);
-		}
-
 		case Kind::Message:
 			return ShowMessageBox(screen, owner);
 
