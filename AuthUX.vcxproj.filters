@@ -42,46 +42,13 @@
     <ClCompile Include="shell\auth\authux\consolelogon\lib\OptionalDependencyProvider.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\animationstrip.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="shell\auth\authux\consolelogon\lib\backgroundfetcher.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\combobox.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\fieldcontainer.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\labeledcheckbox.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\logonframe.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\logonnativehwndhost.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\restrictededit.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\userlist.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\usertileelement.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\zoomableelement.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="sdk\inc\logonguids.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="sdk\inc\wicutil.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\advisablebutton.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="shell\auth\authux\consolelogon\lib\authuxlock.cpp">
@@ -164,49 +131,13 @@
     <ClInclude Include="shell\auth\authux\consolelogon\lib\optionaldependencyprovider.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\animationstrip.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
     <ClInclude Include="shell\auth\authux\consolelogon\lib\backgroundfetcher.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\combobox.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\duiutil.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\fieldcontainer.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\labeledcheckbox.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\logonframe.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\logonnativehwndhost.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\restrictededit.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\userlist.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\usertileelement.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\zoomableelement.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="sdk\inc\logonguids.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="sdk\inc\wicutil.h">
-      <Filter>Header Files</Filter>
-    </ClInclude>
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\advisablebutton.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="shell\auth\authux\consolelogon\lib\authuxlockaction.h">

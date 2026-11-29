@@ -4,7 +4,7 @@
 
 #include <windows.foundation.collections.h>
 
-#include "duiutil.h"
+#include "regutil.h"
 #include "logonguids.h"
 #include "windowscollections.h"
 

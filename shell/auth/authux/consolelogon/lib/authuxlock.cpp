@@ -1,8 +1,7 @@
 ﻿#include "pch.h"
 
 #include "authuxlockaction.h"
-#include "duiutil.h"
-#include "logonframe.h"
+#include "regutil.h"
 
 using namespace Microsoft::WRL;
 

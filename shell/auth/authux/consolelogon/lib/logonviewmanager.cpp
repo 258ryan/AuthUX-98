@@ -7,7 +7,7 @@
 
 #include "EventDispatcher.h"
 #include "optionaldependencyprovider.h"
-#include "logonframe.h"
+#include "classicui.h"
 #include "logonguids.h"
 
 using namespace Microsoft::WRL;
@@ -577,12 +577,12 @@ HRESULT LogonViewManager::LockUIThread(
 	m_requestCredentialsComplete.reset();
 
 	m_currentReason = reason;
-	CLogonFrame::GetSingleton()->m_currentReason = reason;
-	CLogonFrame::GetSingleton()->m_consoleUIManager = this;
+	ClassicUI::Get()->m_currentReason = reason;
+	ClassicUI::Get()->m_consoleUIManager = this;
 	m_unlockTrigger = unlockTrigger;
 	m_webDialogDismissTrigger.Reset();
 
-	CLogonFrame::GetSingleton()->ShowLockedScreen();
+	ClassicUI::Get()->ShowLockedScreen();
 
 	//ComPtr<LockedView> lockView;
 	//RETURN_IF_FAILED(MakeAndInitialize<LockedView>(&lockView)); // 578
@@ -612,8 +612,8 @@ HRESULT LogonViewManager::RequestCredentialsUIThread(
 
 	m_unlockTrigger.Reset();
 	m_currentReason = reason;
-	CLogonFrame::GetSingleton()->m_currentReason = reason;
-	CLogonFrame::GetSingleton()->m_consoleUIManager = this;
+	ClassicUI::Get()->m_currentReason = reason;
+	ClassicUI::Get()->m_consoleUIManager = this;
 	m_requestCredentialsComplete = wil::make_unique_nothrow<WI::AsyncDeferral<WI::CMarshaledInterfaceResult<LC::IRequestCredentialsData>>>(completion);
 	RETURN_IF_NULL_ALLOC(m_requestCredentialsComplete); // 598
 
@@ -725,7 +725,7 @@ HRESULT LogonViewManager::ShowSecurityOptionsUIThread(
 	LC::LogonUISecurityOptions options,
 	WI::AsyncDeferral<WI::CMarshaledInterfaceResult<LC::ILogonUISecurityOptionsResult>> completion)
 {
-	CLogonFrame::GetSingleton()->ShowSecurityOptions(options,completion);
+	ClassicUI::Get()->ShowSecurityOptions(options,completion);
 
 	m_currentViewType = LogonView::SecurityOptions;
 	return S_OK;
@@ -892,13 +892,7 @@ HRESULT LogonViewManager::ShowCredentialView()
 	//if (m_unlockTrigger.Get())
 	//	m_unlockTrigger->TriggerUnlock();
 
-	auto zoomedTile = CLogonFrame::GetSingleton()->m_LogonUserList->GetZoomedTile();
-	if (zoomedTile)
-	{
-		CLogonFrame::GetSingleton()->m_LogonUserList->UnzoomList(zoomedTile);
-	}
-
-	CLogonFrame::GetSingleton()->m_LogonUserList->DestroyAllTiles();
+	ClassicUI::Get()->ClearAccounts();
 
 	//if (!GetSystemMetrics(SM_REMOTESESSION) && m_currentReason == LC::LogonUIRequestReason_LogonUIUnlock)
 	//{
@@ -941,7 +935,7 @@ HRESULT LogonViewManager::ShowCredentialView()
 			RETURN_IF_FAILED(m_selectedCredential->get_LogoLabel(label.ReleaseAndGetAddressOf()));
 
 			LOG_HR_MSG(E_FAIL,"added credential %s\n", label.GetRawBuffer(nullptr));
-			CLogonFrame::GetSingleton()->m_LogonUserList->AddTileFromData(m_selectedCredential,nullptr,label);
+			ClassicUI::Get()->AddAccount(m_selectedCredential,nullptr,label);
 
 			continue;
 		}
@@ -990,14 +984,14 @@ HRESULT LogonViewManager::ShowCredentialView()
 		RETURN_HR_IF_NULL_MSG(E_FAIL,m_selectedCredential.Get(),"FAILED TO GET CREDENTIAL FOR USER");
 
 		LOG_HR_MSG(E_FAIL,"selected Cred for %s\n", userName.GetRawBuffer(nullptr));
-		CLogonFrame::GetSingleton()->m_LogonUserList->AddTileFromData(m_selectedCredential,user,userName);
+		ClassicUI::Get()->AddAccount(m_selectedCredential,user,userName);
 
 	}
 
 	ComPtr<IInspectable> selectedUserOrCred;
 	RETURN_IF_FAILED(m_credProvDataModel->get_SelectedUserOrV1Credential(&selectedUserOrCred));
 
-	CLogonFrame::GetSingleton()->SwitchToUserList(CLogonFrame::GetSingleton()->m_LogonUserList);
+	ClassicUI::Get()->ShowAccounts();
 
 	if (selectedUserOrCred.Get())
 	{
@@ -1047,11 +1041,7 @@ HRESULT LogonViewManager::ShowCredentialView()
 
 		LOG_HR_MSG(E_FAIL,"there is a selectedUserOrCred %s , we should zoom it!\n", userName.GetRawBuffer(nullptr));
 
-		auto tileToZoom = CLogonFrame::GetSingleton()->m_LogonUserList->FindTileByCredential(m_selectedCredential);
-
-		RETURN_HR_IF_NULL_MSG(E_FAIL,tileToZoom,"FAILED TO FIND TILE FOR SELECTEDCREDENTIAL");
-
-		CLogonFrame::GetSingleton()->m_LogonUserList->ZoomTile(tileToZoom);
+		RETURN_IF_FAILED(ClassicUI::Get()->ShowAccount(m_selectedCredential));
 
 		ComPtr<LCPD::IOptionalDependencyProvider> optionalDependencyProvider;
 		RETURN_IF_FAILED(MakeAndInitialize<OptionalDependencyProvider>(&optionalDependencyProvider, m_currentReason, m_autoLogonManager.Get(), m_userSettingManager.Get(), m_displayStateProvider.Get())); // 1084
@@ -1082,7 +1072,7 @@ HRESULT LogonViewManager::ShowCredentialView()
 
 HRESULT LogonViewManager::ShowStatusView(HSTRING status)
 {
-	CLogonFrame::GetSingleton()->ShowStatusMessage(WindowsGetStringRawBuffer(status, nullptr));
+	ClassicUI::Get()->ShowStatusMessage(WindowsGetStringRawBuffer(status, nullptr));
 
 	m_currentViewType = LogonView::Status;
 	return S_OK;
@@ -1092,7 +1082,7 @@ HRESULT LogonViewManager::ShowMessageView(
 	HSTRING caption, HSTRING message, UINT messageBoxFlags,
 	WI::AsyncDeferral<WI::CMarshaledInterfaceResult<LC::IMessageDisplayResult>> completion)
 {
-	CLogonFrame::GetSingleton()->DisplayLogonDialog(WindowsGetStringRawBuffer(caption,nullptr),WindowsGetStringRawBuffer(message,nullptr),messageBoxFlags,completion);
+	ClassicUI::Get()->DisplayLogonDialog(WindowsGetStringRawBuffer(caption,nullptr),WindowsGetStringRawBuffer(message,nullptr),messageBoxFlags,completion);
 
 	m_currentViewType = LogonView::Message;
 	return S_OK;
@@ -1100,7 +1090,7 @@ HRESULT LogonViewManager::ShowMessageView(
 
 HRESULT LogonViewManager::ShowSerializationFailedView(HSTRING caption, HSTRING message)
 {
-	CLogonFrame::GetSingleton()->DisplayLogonDialog(WindowsGetStringRawBuffer(caption,nullptr),WindowsGetStringRawBuffer(message,nullptr),16 | (int)MessageOptionFlag::Ok);
+	ClassicUI::Get()->DisplayLogonDialog(WindowsGetStringRawBuffer(caption,nullptr),WindowsGetStringRawBuffer(message,nullptr),MB_ICONERROR | MB_OK);
 
 	m_currentViewType = LogonView::SerializationFailed;
 	return S_OK;

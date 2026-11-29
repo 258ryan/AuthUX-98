@@ -305,9 +305,6 @@ STRINGTABLE
 	24466 "Press"
 }
 
-UIFILE_LOGON UIFILE "resources/authui.xml"
-UIFILE_LOGON2 UIFILE "resources/authui2.xml"
-UIFILE_LOGON3 UIFILE "resources/authui3.xml"
 
 IDB_BRAND								BITMAP                "resources/Bitmap120.bmp"
 IDB_BRAND2								BITMAP				  "resources/Bitmap1120.bmp"

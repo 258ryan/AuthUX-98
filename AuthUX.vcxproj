@@ -114,7 +114,7 @@
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;CONSOLELOGON_FOR=$(_Variant);__WRL_CONFIGURATION_LEGACY__;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)\dui70;shell\auth\authux\consolelogon\lib;shell\auth\authux\consolelogon\dll;sdk\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);shell\auth\authux\consolelogon\lib;shell\auth\authux\consolelogon\dll;sdk\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <UseFullPaths>false</UseFullPaths>
@@ -139,7 +139,7 @@
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;CONSOLELOGON_FOR=$(_Variant);__WRL_CONFIGURATION_LEGACY__;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir);$(ProjectDir)\dui70;shell\auth\authux\consolelogon\lib;shell\auth\authux\consolelogon\dll;sdk\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir);shell\auth\authux\consolelogon\lib;shell\auth\authux\consolelogon\dll;sdk\inc;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
       <Optimization>MinSpace</Optimization>
@@ -166,10 +166,7 @@
     <ClCompile Include="shell\auth\authux\consolelogon\dll\pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\advisablebutton.cpp" />
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\animationstrip.cpp" />
     <ClCompile Include="shell\auth\authux\consolelogon\lib\backgroundfetcher.cpp" />
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\combobox.cpp" />
     <ClCompile Include="shell\auth\authux\consolelogon\lib\consolebsdrstub.cpp" />
     <ClCompile Include="shell\auth\authux\consolelogon\lib\authuxlock.cpp" />
     <ClCompile Include="shell\auth\authux\consolelogon\lib\authuxlockaction.cpp" />
@@ -177,17 +174,10 @@
     <ClCompile Include="shell\auth\authux\consolelogon\lib\consoleuimanager.cpp" />
     <ClCompile Include="shell\auth\authux\consolelogon\lib\DefaultSelector.cpp" />
     <ClCompile Include="shell\auth\authux\consolelogon\lib\EventDispatcher.cpp" />
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\fieldcontainer.cpp" />
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\labeledcheckbox.cpp" />
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\logonframe.cpp" />
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\logonnativehwndhost.cpp" />
     <ClCompile Include="shell\auth\authux\consolelogon\lib\logonviewmanager.cpp" />
     <ClCompile Include="shell\auth\authux\consolelogon\lib\OptionalDependencyProvider.cpp" />
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\restrictededit.cpp" />
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\userlist.cpp" />
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\usertileelement.cpp" />
     <ClCompile Include="shell\auth\authux\consolelogon\lib\win98dialog.cpp" />
-    <ClCompile Include="shell\auth\authux\consolelogon\lib\zoomableelement.cpp" />
+    <ClCompile Include="shell\auth\authux\consolelogon\lib\classicui.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="resource.h" />
@@ -211,37 +201,19 @@
     <ClInclude Include="sdk\inc\windowscollections.h" />
     <ClInclude Include="sdk\inc\xhashmap.h" />
     <ClInclude Include="shell\auth\authux\consolelogon\dll\pch.h" />
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\advisablebutton.h" />
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\animationstrip.h" />
     <ClInclude Include="shell\auth\authux\consolelogon\lib\backgroundfetcher.h" />
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\combobox.h" />
     <ClInclude Include="shell\auth\authux\consolelogon\lib\authuxlockaction.h" />
     <ClInclude Include="shell\auth\authux\consolelogon\lib\consoleuimanager.h" />
     <ClInclude Include="shell\auth\authux\consolelogon\lib\DefaultSelector.h" />
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\duiutil.h" />
     <ClInclude Include="shell\auth\authux\consolelogon\lib\EventDispatcher.h" />
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\fieldcontainer.h" />
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\labeledcheckbox.h" />
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\logonframe.h" />
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\logonnativehwndhost.h" />
     <ClInclude Include="shell\auth\authux\consolelogon\lib\logonviewmanager.h" />
     <ClInclude Include="shell\auth\authux\consolelogon\lib\optionaldependencyprovider.h" />
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\restrictededit.h" />
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\userlist.h" />
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\usertileelement.h" />
     <ClInclude Include="shell\auth\authux\consolelogon\lib\win98dialog.h" />
-    <ClInclude Include="shell\auth\authux\consolelogon\lib\zoomableelement.h" />
+    <ClInclude Include="shell\auth\authux\consolelogon\lib\classicui.h" />
+    <ClInclude Include="shell\auth\authux\consolelogon\lib\regutil.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="shell\auth\authux\consolelogon\dll\consolelogon.rc" />
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="dui70\DirectUI\DirectUI.vcxproj">
-      <Project>{0B7DE49A-33C6-41B1-A9CE-D353031F8454}</Project>
-    </ProjectReference>
-    <ProjectReference Include="dui70\DUser\DUser.vcxproj">
-      <Project>{11541c39-bde1-4aa4-8fc3-d1c209267802}</Project>
-    </ProjectReference>
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

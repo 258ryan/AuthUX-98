@@ -8,8 +8,8 @@ A Windows 98 SE styled logon screen for Windows 10: a teal desktop with a grey
 
 ## What it is
 
-A restyled DirectUI logon screen that can show Windows 98's logon dialogs. It is
-not `msgina.dll`, which Windows 10 no longer loads.
+AuthUX's sign-in logic with a new interface of plain Windows dialogs in place of
+its DirectUI screen. It is not `msgina.dll`, which Windows 10 no longer loads.
 
 ## Install
 
@@ -44,17 +44,17 @@ of its `mprserv.dll`. No Windows 98 files are part of this repository.
 For **Ctrl+Alt+Del**, copy `C:\WINDOWS\SYSTEM\KERNEL32.DLL` from Windows 98 to
 `C:\Windows\System32\kernel98.dll`. Never overwrite `kernel32.dll`.
 
-With `mprserv98.dll` present the DirectUI screen is hidden:
-
 | Screen | Shown as |
 |---|---|
 | Sign in | 98 logon dialog. **Cancel** lists the accounts, with **Shut Down** |
 | Change password | 98 Change Windows Password |
-| Ctrl+Alt+Del | 98 Close Program. **F1** offers lock, switch user, log off, change password and Task Manager. Without `kernel98.dll` that list is shown directly |
-| Status, messages, lock screen | Small classic dialogs |
+| Ctrl+Alt+Del | 98 Close Program. **F1** offers lock, switch user, log off, change password and Task Manager |
+| Sign-in methods with other fields | A classic dialog listing the fields |
+| Messages | Standard Windows message boxes |
+| Status and lock screen | A small classic dialog |
 
-A PIN is typed into the box labelled Password. A sign-in method with choices to
-pick from falls back to the DirectUI screen.
+The 98 files are optional: without them the same screens use built-in classic
+layouts. A PIN is typed into the box labelled Password.
 
 ## Recovery
 
@@ -73,7 +73,7 @@ reg unload HKLM\OFF
 ## Credits and license
 
 Based on **AuthUX** by the World Windows Federation and its contributors, which
-builds on the ConsoleLogon decompilation, and on **dui70** (a submodule).
+builds on the ConsoleLogon decompilation.
 Licensed under the GNU GPL version 3, see `LICENSE`.
 
 Changed from AuthUX on 2026-11-29: Windows 98 colours, fonts and dialog layout in

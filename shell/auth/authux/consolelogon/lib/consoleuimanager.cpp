@@ -2,14 +2,8 @@
 
 #include "consoleuimanager.h"
 
-#include "animationstrip.h"
-#include "combobox.h"
-#include "labeledcheckbox.h"
-#include "logonframe.h"
-#include "restrictededit.h"
-#include "DirectUI/DirectUI.h"
+#include "classicui.h"
 #include "ShellScalingApi.h"
-#include "zoomableelement.h"
 
 using namespace Microsoft::WRL;
 
@@ -113,25 +107,7 @@ DWORD ConsoleUIManager::UIThreadHostThreadProc()
 
 	SetProcessDpiAwareness(PROCESS_PER_MONITOR_DPI_AWARE);
 	CoInitializeEx(nullptr, 0);
-	DirectUI::InitProcessPriv(14, HINST_THISCOMPONENT, false, true, true);
-
-	DirectUI::InitThread(2);
-	DirectUI::RegisterAllControls();
-
-	CDUIAnimationStrip::Register();
-	CLogonFrame::Register();
-	CDUIUserTileElement::Register();
-	CDUIZoomableElement::Register();
-	CDUIRestrictedEdit::Register();
-	CDUIComboBox::Register();
-	UserList::Register();
-	CDUIFieldContainer::Register();
-	CDUILabeledCheckbox::Register();
-
-	CLogonNativeHWNDHost* nativeHWNDHost = nullptr;
-	THROW_IF_FAILED(CLogonNativeHWNDHost::Create(0,0,GetSystemMetrics(SM_CXSCREEN),GetSystemMetrics(SM_CYSCREEN),&nativeHWNDHost));
-
-	CLogonFrame::Create(nativeHWNDHost);
+	THROW_IF_FAILED(ClassicUI::Create());
 
 	while (dwIndex == WAIT_IO_COMPLETION)
 	{
@@ -163,8 +139,7 @@ DWORD ConsoleUIManager::UIThreadHostThreadProc()
 		m_Dispatcher.Reset();
 	}
 
-	DirectUI::UnInitThread();
-	DirectUI::UnInitProcessPriv(HINST_THISCOMPONENT);
+	ClassicUI::Destroy();
 	CoUninitialize();
 
 	//FreeConsole();
