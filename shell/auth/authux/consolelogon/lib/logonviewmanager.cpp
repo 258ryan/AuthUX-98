@@ -733,6 +733,8 @@ HRESULT LogonViewManager::ShowSecurityOptionsUIThread(
 
 HRESULT LogonViewManager::DisplayStatusUIThread(LC::LogonUIState state, HSTRING status, WI::AsyncDeferral<WI::CNoResult> completion)
 {
+	ClassicUI::Get()->m_state = state; // picks the shut down picture
+
 	if (status)
 	{
 		LC::LogonErrorRedirectorResponse errorResponse;

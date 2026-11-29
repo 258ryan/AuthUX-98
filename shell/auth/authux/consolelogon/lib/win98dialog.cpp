@@ -16,7 +16,7 @@ using namespace Microsoft::WRL;
 
 namespace
 {
-	enum class Kind { None, Logon, ChangePassword, Fields, Users, Status, Message, CloseProgram, Options };
+	enum class Kind { None, Logon, ChangePassword, Fields, Message, CloseProgram, ShutDown };
 
 	// Control numbers as they are in Windows 98's mprserv.dll
 	struct Layout
@@ -40,15 +40,16 @@ namespace
 	const int c_changeIds[] = { 51, 52, 53 };     // old, new, confirm
 	const int c_dlgCloseProgram = 2;
 	const int c_idTaskList = 3;
-	const int c_idShutDown = 4;
+	const int c_idShutDown = 4; // the button on Close Program
 
-	// Controls of the dialogs built here
-	const int c_idList = 1000;
-	const int c_idRadioShutDown = 1001;
-	const int c_idRadioRestart = 1002;
-	const int c_idSwitchUser = 1003;
+	// Shut Down Windows in 98's shell32.dll
+	const int c_dlgShutDown = 1064;
+	const int c_idStandBy = 14340;
+	const int c_idShutDownChoice = 14336;
+	const int c_idRestart = 14337;
+	const int c_shutDownHidden[] = { 14341, 14342, 14339, 14338 }; // wake events, hibernate, MS-DOS, log off
+
 	const int c_idFirstRow = 1100;
-	const INT_PTR c_resultOptions = 100;
 
 	// One field of a sign in method shown with a layout built here
 	struct Row
@@ -83,8 +84,8 @@ namespace
 		// Filled in by the dialog
 		std::vector<std::wstring> typed;
 		std::wstring typedName;
-		int chosen = -1;
-		UINT option = 0;
+		std::wstring autoName;
+		bool signInNow = false; // what was typed is already here, show nothing
 	};
 
 	Screen g_pending;
@@ -103,6 +104,12 @@ namespace
 	HMODULE Mpr()
 	{
 		static HMODULE module = LoadResources(L"mprserv98.dll");
+		return module;
+	}
+
+	HMODULE Shell()
+	{
+		static HMODULE module = LoadResources(L"shell98.dll");
 		return module;
 	}
 
@@ -302,12 +309,11 @@ namespace
 					ShowWindow(GetDlgItem(dialog, id), SW_HIDE);
 			}
 
-			SetDlgItemTextW(dialog, g_layout->userName, screen->userNameField ? L"" : screen->userName.c_str());
-			SendDlgItemMessageW(dialog, g_layout->userName, EM_SETREADONLY, !screen->userNameField, 0);
-			if (g_layout->domain)
-				EnableWindow(GetDlgItem(dialog, g_layout->domain), !!screen->userNameField);
+			// As in 98, the name is always typed or edited here
+			const bool named = screen->credential && !screen->userNameField;
+			SetDlgItemTextW(dialog, g_layout->userName, named ? screen->userName.c_str() : L"");
 			SendDlgItemMessageW(dialog, g_layout->password, EM_LIMITTEXT, 127, 0);
-			SetFocus(GetDlgItem(dialog, screen->userNameField ? g_layout->userName : g_layout->password));
+			SetFocus(GetDlgItem(dialog, named ? g_layout->password : g_layout->userName));
 			break;
 		}
 		case Kind::ChangePassword:
@@ -317,35 +323,28 @@ namespace
 			ShowWindow(GetDlgItem(dialog, 203), SW_HIDE);
 			SetFocus(GetDlgItem(dialog, c_changeIds[0]));
 			break;
-		case Kind::Users:
-			for (const ClassicAccount& account : ClassicUI::Get()->Accounts())
-				SendDlgItemMessageW(dialog, c_idList, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(account.name.c_str()));
-			SendDlgItemMessageW(dialog, c_idList, LB_SETCURSEL, 0, 0);
-			SetFocus(GetDlgItem(dialog, c_idList));
-			break;
 		case Kind::CloseProgram:
 			ListTasks(GetDlgItem(dialog, c_idTaskList));
 			SetFocus(GetDlgItem(dialog, c_idTaskList));
 			break;
-		case Kind::Options:
+		case Kind::ShutDown:
 		{
-			const struct { UINT option; const wchar_t* name; } entries[] =
+			for (int id : c_shutDownHidden)
+				ShowWindow(GetDlgItem(dialog, id), SW_HIDE);
+			EnableWindow(GetDlgItem(dialog, 9), FALSE); // no help file to open
+
+			// Close up the gaps the hidden choices leave
+			RECT first = {};
+			GetWindowRect(GetDlgItem(dialog, c_idStandBy), &first);
+			MapWindowPoints(HWND_DESKTOP, dialog, reinterpret_cast<POINT*>(&first), 2);
+			int y = first.top;
+			for (int id : { c_idStandBy, c_idShutDownChoice, c_idRestart })
 			{
-				{ LC::LogonUISecurityOptions_Lock, L"Lock Computer" },
-				{ LC::LogonUISecurityOptions_SwitchUser, L"Switch User" },
-				{ LC::LogonUISecurityOptions_LogOff, L"Log Off" },
-				{ LC::LogonUISecurityOptions_ChangePassword, L"Change Password" },
-				{ LC::LogonUISecurityOptions_TaskManager, L"Task Manager" },
-			};
-			for (const auto& entry : entries)
-			{
-				if (!(screen->flags & entry.option))
-					continue;
-				LRESULT index = SendDlgItemMessageW(dialog, c_idList, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(entry.name));
-				SendDlgItemMessageW(dialog, c_idList, LB_SETITEMDATA, index, entry.option);
+				SetWindowPos(GetDlgItem(dialog, id), nullptr, first.left, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+				y += first.bottom - first.top;
 			}
-			SendDlgItemMessageW(dialog, c_idList, LB_SETCURSEL, 0, 0);
-			SetFocus(GetDlgItem(dialog, c_idList));
+			CheckRadioButton(dialog, c_idShutDownChoice, c_idShutDownChoice, c_idShutDownChoice);
+			SetFocus(GetDlgItem(dialog, c_idShutDownChoice));
 			break;
 		}
 		case Kind::Fields:
@@ -383,49 +382,7 @@ namespace
 		}
 	}
 
-	INT_PTR CALLBACK ShutDownProc(HWND dialog, UINT message, WPARAM wParam, LPARAM)
-	{
-		switch (message)
-		{
-		case WM_INITDIALOG:
-			PrepareWindow(dialog);
-			CheckRadioButton(dialog, c_idRadioShutDown, c_idRadioRestart, c_idRadioShutDown);
-			return TRUE;
-		case WM_COMMAND:
-			if (LOWORD(wParam) == IDOK)
-			{
-				EndDialog(dialog, IsDlgButtonChecked(dialog, c_idRadioRestart) == BST_CHECKED
-					? SHUTDOWN_RESTART : SHUTDOWN_POWEROFF);
-				return TRUE;
-			}
-			if (LOWORD(wParam) == IDCANCEL)
-			{
-				EndDialog(dialog, 0);
-				return TRUE;
-			}
-			break;
-		}
-		return FALSE;
-	}
-
-	// Asks as Windows 98 did, and returns true if the computer is going down
-	bool AskShutDown(HWND owner)
-	{
-		Template form(L"Shut Down Windows", 200, 80);
-		form.Add(Template::Static, 0, 10, 8, 180, 10, 0xFFFF, L"What do you want the computer to do?");
-		form.Add(Template::Button, BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 20, 24, 120, 10, c_idRadioShutDown, L"&Shut down");
-		form.Add(Template::Button, BS_AUTORADIOBUTTON, 20, 38, 120, 10, c_idRadioRestart, L"&Restart");
-		form.Add(Template::Button, BS_DEFPUSHBUTTON | WS_GROUP | WS_TABSTOP, 90, 58, 48, 14, IDOK, L"OK");
-		form.Add(Template::Button, WS_TABSTOP, 144, 58, 48, 14, IDCANCEL, L"Cancel");
-
-		INT_PTR how = DialogBoxIndirectParamW(HINST_THISCOMPONENT, form.Get(), owner, ShutDownProc, 0);
-		ClassicUI* ui = ClassicUI::Get();
-		if ((how != SHUTDOWN_RESTART && how != SHUTDOWN_POWEROFF) || !ui)
-			return false;
-
-		ui->ShutDownNow(static_cast<DWORD>(how) | SHUTDOWN_FORCE_SELF);
-		return true;
-	}
+	bool AskShutDown(HWND owner);
 
 	INT_PTR CALLBACK DialogProc(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
 	{
@@ -440,23 +397,28 @@ namespace
 			InitDialog(dialog, reinterpret_cast<Screen*>(lParam));
 			return FALSE; // the focus is set by InitDialog
 
-		case WM_HELP:
-			// F1 on Close Program reaches lock, switch user and the rest
-			if (screen && screen->kind == Kind::CloseProgram)
-			{
-				EndDialog(dialog, c_resultOptions);
-				return TRUE;
-			}
-			break;
-
 		case WM_COMMAND:
 		{
 			if (!screen)
 				break;
 			const int id = LOWORD(wParam);
 
-			if (screen->kind == Kind::Status)
-				return TRUE; // nothing to press, Escape included
+			if (screen->kind == Kind::ShutDown)
+			{
+				if (id == IDOK)
+				{
+					int choice = IsDlgButtonChecked(dialog, c_idRestart) == BST_CHECKED ? c_idRestart
+						: IsDlgButtonChecked(dialog, c_idStandBy) == BST_CHECKED ? c_idStandBy : c_idShutDownChoice;
+					EndDialog(dialog, choice);
+					return TRUE;
+				}
+				if (id == IDCANCEL)
+				{
+					EndDialog(dialog, IDCANCEL);
+					return TRUE;
+				}
+				break;
+			}
 
 			if (screen->kind == Kind::CloseProgram)
 			{
@@ -479,51 +441,6 @@ namespace
 				{
 					if (AskShutDown(dialog))
 						EndDialog(dialog, IDCANCEL);
-					return TRUE;
-				}
-				if (id == IDCANCEL)
-				{
-					EndDialog(dialog, IDCANCEL);
-					return TRUE;
-				}
-				break;
-			}
-
-			if (screen->kind == Kind::Users)
-			{
-				if (id == c_idShutDown)
-				{
-					AskShutDown(dialog);
-					return TRUE;
-				}
-				if (id == c_idSwitchUser)
-				{
-					EndDialog(dialog, c_idSwitchUser);
-					return TRUE;
-				}
-				if (id == IDOK || (id == c_idList && HIWORD(wParam) == LBN_DBLCLK))
-				{
-					LRESULT index = SendDlgItemMessageW(dialog, c_idList, LB_GETCURSEL, 0, 0);
-					if (index >= 0)
-					{
-						screen->chosen = static_cast<int>(index);
-						EndDialog(dialog, IDOK);
-					}
-					return TRUE;
-				}
-				return id == IDCANCEL;
-			}
-
-			if (screen->kind == Kind::Options)
-			{
-				if (id == IDOK || (id == c_idList && HIWORD(wParam) == LBN_DBLCLK))
-				{
-					LRESULT index = SendDlgItemMessageW(dialog, c_idList, LB_GETCURSEL, 0, 0);
-					if (index >= 0)
-					{
-						screen->option = static_cast<UINT>(SendDlgItemMessageW(dialog, c_idList, LB_GETITEMDATA, index, 0));
-						EndDialog(dialog, IDOK);
-					}
 					return TRUE;
 				}
 				if (id == IDCANCEL)
@@ -567,14 +484,11 @@ namespace
 				{
 					screen->typed = { Text(dialog, g_layout->password) };
 					SetDlgItemTextW(dialog, g_layout->password, L"");
-					if (screen->userNameField)
-					{
-						std::wstring name = Text(dialog, g_layout->userName);
-						std::wstring domain = g_layout->domain ? Text(dialog, g_layout->domain) : L"";
-						if (!domain.empty() && name.find_first_of(L"\\@") == std::wstring::npos)
-							name = domain + L"\\" + name;
-						screen->typedName = name;
-					}
+					std::wstring name = Text(dialog, g_layout->userName);
+					std::wstring domain = g_layout->domain ? Text(dialog, g_layout->domain) : L"";
+					if (!domain.empty() && name.find_first_of(L"\\@") == std::wstring::npos)
+						name = domain + L"\\" + name;
+					screen->typedName = name;
 				}
 				else if (screen->kind == Kind::ChangePassword)
 				{
@@ -636,6 +550,95 @@ namespace
 		return cancelOnly ? IDCANCEL : answer;
 	}
 
+	// 98's layout from its own file, or the same layout built here without it
+	INT_PTR ShowLogonDialog(HWND owner, LPARAM param)
+	{
+		if (Mpr())
+		{
+			g_layout = ChooseLayout();
+			INT_PTR result = DialogBoxParamW(Mpr(), MAKEINTRESOURCEW(g_layout->dialog), owner, DialogProc, param);
+			if (result != -1)
+				return result;
+			g_dialog = nullptr;
+		}
+
+		g_layout = &c_layouts[0];
+		Template form(L"Welcome to Windows", 302, 72);
+		form.Add(Template::Static, 0, 60, 7, 178, 18, 202, L"Type a user name and password to log on to Windows.");
+		form.Add(Template::Static, 0, 60, 30, 40, 12, 200, L"&User name:");
+		form.Add(Template::Edit, WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL, 108, 28, 90, 14, 30, L"");
+		form.Add(Template::Static, 0, 60, 49, 40, 12, 201, L"&Password:");
+		form.Add(Template::Edit, WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL | ES_PASSWORD, 108, 47, 90, 15, 31, L"");
+		form.Add(Template::Button, BS_DEFPUSHBUTTON | WS_TABSTOP, 245, 7, 50, 14, IDOK, L"OK");
+		form.Add(Template::Button, WS_TABSTOP, 246, 25, 49, 14, IDCANCEL, L"Cancel");
+		return DialogBoxIndirectParamW(HINST_THISCOMPONENT, form.Get(), owner, DialogProc, param);
+	}
+
+	INT_PTR ShowShutDownDialog(HWND owner, LPARAM param)
+	{
+		if (Shell())
+		{
+			INT_PTR result = DialogBoxParamW(Shell(), MAKEINTRESOURCEW(c_dlgShutDown), owner, DialogProc, param);
+			if (result != -1)
+				return result;
+			g_dialog = nullptr;
+		}
+
+		Template form(L"Shut Down Windows", 211, 100);
+		form.Add(Template::Static, 0, 38, 11, 151, 10, 0xFFFF, L"What do you want the computer to do?");
+		form.Add(Template::Button, BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 38, 27, 155, 10, c_idStandBy, L"S&tand by");
+		form.Add(Template::Button, BS_AUTORADIOBUTTON, 38, 39, 155, 10, c_idShutDownChoice, L"&Shut down");
+		form.Add(Template::Button, BS_AUTORADIOBUTTON, 38, 51, 155, 10, c_idRestart, L"&Restart");
+		form.Add(Template::Button, BS_DEFPUSHBUTTON | WS_GROUP | WS_TABSTOP, 39, 78, 52, 14, IDOK, L"OK");
+		form.Add(Template::Button, WS_TABSTOP, 95, 78, 52, 14, IDCANCEL, L"Cancel");
+		form.Add(Template::Button, WS_TABSTOP, 151, 78, 52, 14, 9, L"&Help");
+		return DialogBoxIndirectParamW(HINST_THISCOMPONENT, form.Get(), owner, DialogProc, param);
+	}
+
+	INT_PTR ShowCloseProgramDialog(HWND owner, LPARAM param)
+	{
+		if (Kernel())
+		{
+			INT_PTR result = DialogBoxParamW(Kernel(), MAKEINTRESOURCEW(c_dlgCloseProgram), owner, DialogProc, param);
+			if (result != -1)
+				return result;
+			g_dialog = nullptr;
+		}
+
+		Template form(L"Close Program", 210, 157);
+		form.Add(Template::ListBox, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_BORDER | WS_VSCROLL | WS_TABSTOP, 7, 7, 196, 92, c_idTaskList, L"");
+		form.Add(Template::Static, 0, 7, 101, 189, 25, 5, L"WARNING: Pressing CTRL+ALT+DEL again will restart your computer. You will lose unsaved information in all programs that are running.");
+		form.Add(Template::Button, BS_DEFPUSHBUTTON | WS_TABSTOP, 7, 136, 62, 14, IDOK, L"&End Task");
+		form.Add(Template::Button, WS_TABSTOP, 73, 136, 62, 14, c_idShutDown, L"&Shut Down");
+		form.Add(Template::Button, WS_TABSTOP, 141, 136, 62, 14, IDCANCEL, L"Cancel");
+		return DialogBoxIndirectParamW(HINST_THISCOMPONENT, form.Get(), owner, DialogProc, param);
+	}
+
+	void CarryOutShutDown(INT_PTR choice)
+	{
+		ClassicUI* ui = ClassicUI::Get();
+		if (!ui)
+			return;
+		if (choice == c_idStandBy)
+			ui->StandBy();
+		else
+			ui->ShutDownNow((choice == c_idRestart ? SHUTDOWN_RESTART : SHUTDOWN_POWEROFF) | SHUTDOWN_FORCE_SELF);
+	}
+
+	// Shut Down Windows on top of another dialog, true if a choice was made
+	bool AskShutDown(HWND owner)
+	{
+		Screen screen;
+		screen.kind = Kind::ShutDown;
+		HWND previous = g_dialog;
+		INT_PTR choice = ShowShutDownDialog(owner, reinterpret_cast<LPARAM>(&screen));
+		g_dialog = previous;
+		if (choice != c_idStandBy && choice != c_idShutDownChoice && choice != c_idRestart)
+			return false;
+		CarryOutShutDown(choice);
+		return true;
+	}
+
 	INT_PTR Show(Screen& screen, HWND owner)
 	{
 		const LPARAM param = reinterpret_cast<LPARAM>(&screen);
@@ -643,41 +646,16 @@ namespace
 		switch (screen.kind)
 		{
 		case Kind::Logon:
-			g_layout = ChooseLayout();
-			return DialogBoxParamW(Mpr(), MAKEINTRESOURCEW(g_layout->dialog), owner, DialogProc, param);
+			return ShowLogonDialog(owner, param);
 
 		case Kind::ChangePassword:
 			return DialogBoxParamW(Mpr(), MAKEINTRESOURCEW(c_dlgChangePassword), owner, DialogProc, param);
 
 		case Kind::CloseProgram:
-		{
-			INT_PTR result = DialogBoxParamW(Kernel(), MAKEINTRESOURCEW(c_dlgCloseProgram), owner, DialogProc, param);
-			if (result != -1)
-				return result;
-			screen.kind = Kind::Options; // no kernel98.dll
-			return Show(screen, owner);
-		}
+			return ShowCloseProgramDialog(owner, param);
 
-		case Kind::Options:
-		{
-			Template form(L"Windows Security", 180, 100);
-			form.Add(Template::ListBox, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_BORDER | WS_TABSTOP, 7, 7, 166, 66, c_idList, L"");
-			form.Add(Template::Button, BS_DEFPUSHBUTTON | WS_TABSTOP, 69, 80, 50, 14, IDOK, L"OK");
-			form.Add(Template::Button, WS_TABSTOP, 123, 80, 50, 14, IDCANCEL, L"Cancel");
-			return DialogBoxIndirectParamW(HINST_THISCOMPONENT, form.Get(), owner, DialogProc, param);
-		}
-
-		case Kind::Users:
-		{
-			Template form(L"Welcome to Windows", 220, 112);
-			form.Add(Template::Static, 0, 7, 7, 206, 10, 0xFFFF, L"Select a user name to log on to Windows.");
-			form.Add(Template::ListBox, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_BORDER | WS_VSCROLL | WS_TABSTOP, 7, 20, 150, 84, c_idList, L"");
-			form.Add(Template::Button, BS_DEFPUSHBUTTON | WS_TABSTOP, 163, 20, 50, 14, IDOK, L"OK");
-			form.Add(Template::Button, WS_TABSTOP, 163, 38, 50, 14, c_idShutDown, L"&Shut Down");
-			if (ClassicUI::Get()->CanSwitchUser())
-				form.Add(Template::Button, WS_TABSTOP, 163, 56, 50, 14, c_idSwitchUser, L"S&witch User");
-			return DialogBoxIndirectParamW(HINST_THISCOMPONENT, form.Get(), owner, DialogProc, param);
-		}
+		case Kind::ShutDown:
+			return ShowShutDownDialog(owner, param);
 
 		case Kind::Fields:
 		{
@@ -746,6 +724,19 @@ namespace
 		case Kind::Fields:
 			if (result == IDOK)
 			{
+				// A name that is not this account's goes to the account it names
+				if (screen.kind == Kind::Logon && !screen.userNameField
+					&& (!screen.credential || _wcsicmp(screen.typedName.c_str(), screen.userName.c_str()) != 0))
+				{
+					if (!ui->SignInAs(screen.typedName, screen.typed[0]))
+					{
+						ui->DisplayLogonDialog(L"Welcome to Windows", L"The user name or password is incorrect.",
+							MB_OK | MB_ICONEXCLAMATION);
+					}
+					SecureZeroMemory(&screen.typed[0][0], screen.typed[0].size() * sizeof(wchar_t));
+					break;
+				}
+
 				if (screen.userNameField)
 					Put(screen.userNameField, screen.typedName);
 				for (size_t i = 0; i < screen.typed.size() && i < screen.passwordFields.size(); ++i)
@@ -785,16 +776,21 @@ namespace
 			}
 			else if (!ui->CancelCredentialRequest())
 			{
-				// Nothing to cancel back to, offer the accounts and shut down
-				Win98Dialog::ShowUserList();
+				// 98 had nowhere else to go from here either
+				Screen shutDown;
+				shutDown.kind = Kind::ShutDown;
+				shutDown.account = screen.account;
+				Queue(std::move(shutDown));
 			}
 			break;
 
-		case Kind::Users:
-			if (result == c_idSwitchUser)
-				ui->SwitchUser();
-			else if (screen.chosen >= 0)
-				ui->ChooseAccount(screen.chosen);
+		case Kind::ShutDown:
+			if (result == c_idStandBy || result == c_idShutDownChoice || result == c_idRestart)
+				CarryOutShutDown(result);
+			if (screen.account.credential)
+				Win98Dialog::ShowCredential(screen.account);
+			else
+				Win98Dialog::ShowLogon();
 			break;
 
 		case Kind::Message:
@@ -802,20 +798,7 @@ namespace
 			break;
 
 		case Kind::CloseProgram:
-		case Kind::Options:
-			if (result == c_resultOptions)
-			{
-				Screen options;
-				options.kind = Kind::Options;
-				options.flags = screen.flags;
-				Queue(std::move(options));
-			}
-			else
-			{
-				LOG_IF_FAILED(ui->AnswerSecurityOptions(result == IDOK && screen.option
-					? static_cast<LC::LogonUISecurityOptions>(screen.option)
-					: LC::LogonUISecurityOptions_Cancel));
-			}
+			LOG_IF_FAILED(ui->AnswerSecurityOptions(LC::LogonUISecurityOptions_Cancel));
 			break;
 
 		default:
@@ -837,14 +820,18 @@ namespace
 		ClassicUI* ui = ClassicUI::Get();
 		if (screen.kind == Kind::None || !ui)
 			return;
-		if (screen.kind == Kind::Users && ui->Accounts().empty())
+
+		if (screen.signInNow)
+		{
+			Act(screen, IDOK, ui);
 			return;
+		}
 
 		g_closed = false;
 		INT_PTR result = Show(screen, ui->Window());
 
-		// A 98 layout that cannot be loaded gives way to one built here
-		if (result == -1 && !g_closed && (screen.kind == Kind::Logon || screen.kind == Kind::ChangePassword))
+		// A 98 layout that cannot be loaded gives way to one listing the fields
+		if (result == -1 && !g_closed && screen.kind == Kind::ChangePassword)
 		{
 			g_dialog = nullptr;
 			screen.kind = Kind::Fields;
@@ -867,12 +854,12 @@ namespace
 	}
 }
 
-void Win98Dialog::ShowCredential(const ClassicAccount& account)
+// Reads the sign in method's fields and picks the screen that suits them
+static bool BuildScreen(const ClassicAccount& account, Screen& screen)
 {
 	if (!account.credential)
-		return;
+		return false;
 
-	Screen screen;
 	screen.credential = account.credential;
 	screen.account = account;
 	screen.userName = account.name;
@@ -880,7 +867,7 @@ void Win98Dialog::ShowCredential(const ClassicAccount& account)
 	ComPtr<WFC::IVectorView<LCPD::ICredentialField*>> fields;
 	UINT count = 0;
 	if (FAILED(account.credential->get_Fields(&fields)) || FAILED(fields->get_Size(&count)))
-		return;
+		return false;
 
 	int plainEdits = 0;
 	bool choices = false;
@@ -973,7 +960,7 @@ void Win98Dialog::ShowCredential(const ClassicAccount& account)
 
 	// Windows 98's layouts take plain password forms, anything more is built here
 	const size_t passwords = screen.passwordFields.size();
-	if (Mpr() && !choices && passwords == 1 && plainEdits <= 1)
+	if (!choices && passwords == 1 && plainEdits <= 1)
 		screen.kind = Kind::Logon;
 	else if (Mpr() && !choices && passwords == 3)
 		screen.kind = Kind::ChangePassword;
@@ -990,22 +977,34 @@ void Win98Dialog::ShowCredential(const ClassicAccount& account)
 	{
 		screen.rows.clear();
 	}
+	return true;
+}
 
+void Win98Dialog::ShowCredential(const ClassicAccount& account)
+{
+	Screen screen;
+	if (BuildScreen(account, screen))
+		Queue(std::move(screen));
+}
+
+void Win98Dialog::SignIn(const ClassicAccount& account, const std::wstring& name, const std::wstring& password)
+{
+	Screen screen;
+	if (!BuildScreen(account, screen))
+		return;
+	if (screen.kind == Kind::Logon)
+	{
+		screen.signInNow = true;
+		screen.typed = { password };
+		screen.typedName = screen.userNameField ? name : screen.userName;
+	}
 	Queue(std::move(screen));
 }
 
-void Win98Dialog::ShowUserList()
+void Win98Dialog::ShowLogon()
 {
 	Screen screen;
-	screen.kind = Kind::Users;
-	Queue(std::move(screen));
-}
-
-void Win98Dialog::ShowStatus(const wchar_t* text)
-{
-	Screen screen;
-	screen.kind = Kind::Status;
-	screen.text = text ? text : L"";
+	screen.kind = Kind::Logon;
 	Queue(std::move(screen));
 }
 
@@ -1021,11 +1020,10 @@ void Win98Dialog::ShowMessage(const wchar_t* caption, const wchar_t* text, UINT 
 	Queue(std::move(screen));
 }
 
-void Win98Dialog::ShowSecurityOptions(UINT options)
+void Win98Dialog::ShowCloseProgram()
 {
 	Screen screen;
 	screen.kind = Kind::CloseProgram;
-	screen.flags = options;
 	Queue(std::move(screen));
 }
 

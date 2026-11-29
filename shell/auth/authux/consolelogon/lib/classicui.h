@@ -16,9 +16,9 @@ struct ClassicAccount
 	std::wstring name;
 };
 
-// The logon screen: a plain window in the desktop colour, with each thing the
-// sign in logic wants shown put up as a classic dialog (win98dialog.cpp).
-// Everything here belongs to the UI thread.
+// The logon screen: a window showing 98's desktop colour or shut down picture,
+// with its dialogs on top (win98dialog.cpp). As on 98 there is no account list
+// and no status box. Everything here belongs to the UI thread.
 class ClassicUI
 {
 public:
@@ -30,6 +30,7 @@ public:
 
 	// Set by the sign in logic
 	LC::LogonUIRequestReason m_currentReason{};
+	LC::LogonUIState m_state{};
 	Microsoft::WRL::ComPtr<LogonViewManager> m_consoleUIManager;
 
 	void ClearAccounts();
@@ -47,20 +48,39 @@ public:
 	void DisplayLogonDialog(const wchar_t* caption, const wchar_t* message, UINT flags);
 
 	// What the dialogs report back
-	const std::vector<ClassicAccount>& Accounts() const { return m_accounts; }
-	int CurrentAccount() const { return m_current; }
-	void ChooseAccount(size_t index);
+	// Signs in the account with this name. False if there is none
+	bool SignInAs(const std::wstring& name, const std::wstring& password);
 	bool CanSwitchUser() const;
 	void SwitchUser();
 	bool CancelCredentialRequest();
 	void AnswerMessage(int button);
 	HRESULT AnswerSecurityOptions(LC::LogonUISecurityOptions option);
 	void ShutDownNow(DWORD flags);
+	void StandBy();
+
+	// What the window does
+	void Paint(HDC dc);
+	void Unlock();
+	void RevealText();
 
 private:
 	HWND m_window = nullptr;
 	std::vector<ClassicAccount> m_accounts;
 	int m_current = -1;
+
+	// Text drawn on the bare screen, only once there has been a wait worth explaining
+	std::wstring m_text;
+	bool m_textShown = false;
+	bool m_locked = false;
+	HBITMAP m_shutdownPicture = nullptr; // %SystemRoot%\System32\logow98.bmp
+
+	// Typed on the logon dialog for an account still being switched to
+	std::wstring m_wantedAccount;
+	std::wstring m_wantedName;
+	std::wstring m_wantedPassword;
+
+	void SetBackdrop(const std::wstring& text, bool locked, UINT revealAfter);
+	void ForgetTyped();
 
 	std::unique_ptr<WI::AsyncDeferral<WI::CMarshaledInterfaceResult<LC::ILogonUISecurityOptionsResult>>> m_securityCompletion;
 	std::unique_ptr<WI::AsyncDeferral<WI::CMarshaledInterfaceResult<LC::IMessageDisplayResult>>> m_messageCompletion;

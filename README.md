@@ -44,17 +44,30 @@ of its `mprserv.dll`. No Windows 98 files are part of this repository.
 For **Ctrl+Alt+Del**, copy `C:\WINDOWS\SYSTEM\KERNEL32.DLL` from Windows 98 to
 `C:\Windows\System32\kernel98.dll`. Never overwrite `kernel32.dll`.
 
-| Screen | Shown as |
-|---|---|
-| Sign in | 98 logon dialog. **Cancel** lists the accounts, with **Shut Down** |
-| Change password | 98 Change Windows Password |
-| Ctrl+Alt+Del | 98 Close Program. **F1** offers lock, switch user, log off, change password and Task Manager |
-| Sign-in methods with other fields | A classic dialog listing the fields |
-| Messages | Standard Windows message boxes |
-| Status and lock screen | A small classic dialog |
+The screen follows Windows 98's own sequence:
 
-The 98 files are optional: without them the same screens use built-in classic
-layouts. A PIN is typed into the box labelled Password.
+| Moment | Shown |
+|---|---|
+| Logon | Desktop colour and the 98 logon dialog. Type the user name and password; **Cancel** opens Shut Down Windows |
+| Locked | Desktop colour. Any key or **Ctrl+Alt+Del** asks to log on |
+| Ctrl+Alt+Del while logged on | Close Program |
+| Logging on and off | Desktop colour. Text appears only for update progress or a long wait |
+| Shutting down or restarting | The 98 "shutting down" picture |
+| Errors | Message boxes |
+
+Optional files, each from your own copy of Windows 98, placed in
+`C:\Windows\System32` under these names:
+
+| Windows 98 file | Name |
+|---|---|
+| `WINDOWS\SYSTEM\MPRSERV.DLL` | `mprserv98.dll` |
+| `WINDOWS\SYSTEM\KERNEL32.DLL` | `kernel98.dll` |
+| `WINDOWS\SYSTEM\SHELL32.DLL` | `shell98.dll` |
+| `WINDOWS\LOGOW.SYS` (a bitmap) | `logow98.bmp` |
+
+Without them the dialogs use the same layouts built in. A PIN is typed into the
+box labelled Password. Changing a password and other Ctrl+Alt+Del choices of
+Windows 10 are not on Close Program, use Settings or the Start menu.
 
 ## Recovery
 

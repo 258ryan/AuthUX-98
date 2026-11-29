@@ -9,6 +9,7 @@
 #include "win98dialog.h"
 
 #pragma comment(lib, "uxtheme.lib")
+#pragma comment(lib, "powrprof.lib")
 
 using namespace Microsoft::WRL;
 
@@ -17,10 +18,33 @@ namespace
 	ClassicUI* g_ui = nullptr;
 	const wchar_t c_className[] = L"AuthUX98 Logon Window";
 
+	const UINT_PTR c_revealTimer = 1;
+
 	LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
 	{
 		switch (message)
 		{
+		case WM_PAINT:
+		{
+			PAINTSTRUCT paint;
+			HDC dc = BeginPaint(window, &paint);
+			if (g_ui)
+				g_ui->Paint(dc);
+			EndPaint(window, &paint);
+			return 0;
+		}
+		case WM_TIMER:
+			if (wParam == c_revealTimer && g_ui)
+			{
+				KillTimer(window, c_revealTimer);
+				g_ui->RevealText();
+			}
+			return 0;
+		case WM_KEYDOWN:
+		case WM_LBUTTONDOWN:
+			if (g_ui)
+				g_ui->Unlock();
+			return 0;
 		case WM_CLOSE:
 			return 0;
 		case WM_DISPLAYCHANGE:
@@ -61,7 +85,6 @@ HRESULT ClassicUI::Create()
 	windowClass.lpfnWndProc = WindowProc;
 	windowClass.hInstance = HINST_THISCOMPONENT;
 	windowClass.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-	windowClass.hbrBackground = CreateSolidBrush(RGB(0, 128, 128)); // Windows 98's desktop
 	windowClass.lpszClassName = c_className;
 	if (!RegisterClassExW(&windowClass))
 		RETURN_HR_IF(E_FAIL, GetLastError() != ERROR_CLASS_ALREADY_EXISTS);
@@ -70,6 +93,12 @@ HRESULT ClassicUI::Create()
 	ui->m_window = CreateWindowExW(0, c_className, L"Windows Logon", WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN,
 		0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), nullptr, nullptr, HINST_THISCOMPONENT, nullptr);
 	RETURN_LAST_ERROR_IF_NULL(ui->m_window);
+
+	// Full path only, a picture is never taken from whatever folder is current
+	WCHAR path[MAX_PATH] = {};
+	GetSystemDirectoryW(path, ARRAYSIZE(path));
+	wcscat_s(path, L"\\logow98.bmp");
+	ui->m_shutdownPicture = static_cast<HBITMAP>(LoadImageW(nullptr, path, IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE));
 
 	SetForegroundWindow(ui->m_window);
 	g_ui = ui.release();
@@ -82,6 +111,9 @@ void ClassicUI::Destroy()
 		return;
 	Win98Dialog::Close();
 	DestroyWindow(g_ui->m_window);
+	g_ui->ForgetTyped();
+	if (g_ui->m_shutdownPicture)
+		DeleteObject(g_ui->m_shutdownPicture);
 	delete g_ui;
 	g_ui = nullptr;
 }
@@ -102,8 +134,10 @@ void ClassicUI::AddAccount(const ComPtr<LCPD::ICredential>& credential, const Co
 void ClassicUI::ShowAccounts()
 {
 	m_current = -1;
+	m_state = {};
+	SetBackdrop(L"", false, 0);
 	// Replaced straight away if an account gets chosen for the user
-	Win98Dialog::ShowUserList();
+	Win98Dialog::ShowLogon();
 }
 
 HRESULT ClassicUI::ShowAccount(const ComPtr<LCPD::ICredential>& credential)
@@ -113,30 +147,117 @@ HRESULT ClassicUI::ShowAccount(const ComPtr<LCPD::ICredential>& credential)
 		if (m_accounts[i].credential.Get() != credential.Get())
 			continue;
 		m_current = static_cast<int>(i);
-		Win98Dialog::ShowCredential(m_accounts[i]);
+		if (!m_wantedAccount.empty() && m_wantedAccount == m_accounts[i].name)
+			Win98Dialog::SignIn(m_accounts[i], m_wantedName, m_wantedPassword);
+		else
+			Win98Dialog::ShowCredential(m_accounts[i]);
+		ForgetTyped();
 		return S_OK;
 	}
 	RETURN_HR_MSG(E_FAIL, "no account for the selected credential");
 }
 
+// 98 showed nothing but the desktop colour while locked, any key asks to sign in
 void ClassicUI::ShowLockedScreen()
 {
+	Win98Dialog::Close();
+	m_state = {};
+
 	const UINT id = m_currentReason == LC::LogonUIRequestReason_LogonUIUnlock ? 12002 : 12007;
 	WCHAR text[256] = {};
 	LoadStringW(HINST_THISCOMPONENT, id, text, ARRAYSIZE(text));
-	Win98Dialog::ShowStatus(text);
+	SetBackdrop(text, true, 2000);
+	SetForegroundWindow(m_window);
 }
 
 void ClassicUI::ShowStatusMessage(const wchar_t* message)
 {
-	Win98Dialog::ShowStatus(message);
+	Win98Dialog::Close();
+	std::wstring text = message ? message : L"";
+
+	// Progress, such as updates being installed, is said at once. Anything else
+	// only if it drags on
+	const bool progress = text.find(L'%') != std::wstring::npos;
+	SetBackdrop(text, false, progress ? 0 : 8000);
+	if (progress)
+		RevealText();
+}
+
+void ClassicUI::SetBackdrop(const std::wstring& text, bool locked, UINT revealAfter)
+{
+	m_text = text;
+	m_locked = locked;
+	m_textShown = false;
+	KillTimer(m_window, c_revealTimer);
+	if (revealAfter)
+		SetTimer(m_window, c_revealTimer, revealAfter, nullptr);
+	InvalidateRect(m_window, nullptr, TRUE);
+}
+
+void ClassicUI::RevealText()
+{
+	m_textShown = true;
+	InvalidateRect(m_window, nullptr, TRUE);
+}
+
+void ClassicUI::Paint(HDC dc)
+{
+	RECT screen;
+	GetClientRect(m_window, &screen);
+
+	const bool goingDown = m_state == LC::LogonUIState_ShuttingDown || m_state == LC::LogonUIState_Restarting;
+	const bool picture = goingDown && m_shutdownPicture;
+
+	HBRUSH background = CreateSolidBrush(picture ? RGB(0, 0, 0) : RGB(0, 128, 128));
+	FillRect(dc, &screen, background);
+	DeleteObject(background);
+
+	if (picture)
+	{
+		// The 320 by 400 picture was made to fill a 4:3 screen
+		BITMAP size = {};
+		GetObjectW(m_shutdownPicture, sizeof(size), &size);
+		int height = screen.bottom;
+		int width = MulDiv(height, 4, 3);
+		if (width > screen.right)
+		{
+			width = screen.right;
+			height = MulDiv(width, 3, 4);
+		}
+		HDC memory = CreateCompatibleDC(dc);
+		HGDIOBJ old = SelectObject(memory, m_shutdownPicture);
+		SetStretchBltMode(dc, COLORONCOLOR);
+		StretchBlt(dc, (screen.right - width) / 2, (screen.bottom - height) / 2, width, height,
+			memory, 0, 0, size.bmWidth, size.bmHeight, SRCCOPY);
+		SelectObject(memory, old);
+		DeleteDC(memory);
+	}
+
+	if (m_textShown && !m_text.empty())
+	{
+		SetBkMode(dc, TRANSPARENT);
+		SetTextColor(dc, RGB(255, 255, 255));
+		HGDIOBJ old = SelectObject(dc, GetStockObject(DEFAULT_GUI_FONT));
+		RECT area = { 0, screen.bottom * 3 / 4, screen.right, screen.bottom };
+		DrawTextW(dc, m_text.c_str(), -1, &area, DT_CENTER | DT_WORDBREAK | DT_NOPREFIX);
+		SelectObject(dc, old);
+	}
+}
+
+void ClassicUI::Unlock()
+{
+	if (m_locked && m_consoleUIManager.Get() && m_consoleUIManager->m_unlockTrigger.Get())
+		LOG_IF_FAILED(m_consoleUIManager->m_unlockTrigger->TriggerUnlock());
 }
 
 void ClassicUI::ShowSecurityOptions(LC::LogonUISecurityOptions options,
 	WI::AsyncDeferral<WI::CMarshaledInterfaceResult<LC::ILogonUISecurityOptionsResult>> completion)
 {
+	UNREFERENCED_PARAMETER(options); // Close Program offers none of them
 	m_securityCompletion = std::make_unique<decltype(completion)>(completion);
-	Win98Dialog::ShowSecurityOptions(static_cast<UINT>(options));
+	m_state = {};
+	SetBackdrop(L"", false, 0);
+	Win98Dialog::ShowCloseProgram();
 }
 
 void ClassicUI::DisplayLogonDialog(const wchar_t* caption, const wchar_t* message, UINT flags,
@@ -152,27 +273,81 @@ void ClassicUI::DisplayLogonDialog(const wchar_t* caption, const wchar_t* messag
 	Win98Dialog::ShowMessage(caption, message, flags);
 }
 
-void ClassicUI::ChooseAccount(size_t index)
+static bool SameName(const ClassicAccount& account, const std::wstring& typed)
 {
-	if (index >= m_accounts.size() || !m_consoleUIManager.Get())
-		return;
+	if (_wcsicmp(account.name.c_str(), typed.c_str()) == 0)
+		return true;
+	if (!account.user.Get())
+		return false;
 
-	const ClassicAccount account = m_accounts[index];
+	Wrappers::HString qualified;
+	if (FAILED(account.user->get_QualifiedUsername(qualified.ReleaseAndGetAddressOf())))
+		return false;
+	const wchar_t* full = qualified.GetRawBuffer(nullptr);
+	if (!full)
+		return false;
+	// Either "computer\name" or the name on its own
+	const wchar_t* slash = wcsrchr(full, L'\\');
+	return _wcsicmp(full, typed.c_str()) == 0 || (slash && _wcsicmp(slash + 1, typed.c_str()) == 0);
+}
 
-	// Choosing the account already chosen changes nothing, so just ask again
-	if (static_cast<int>(index) == m_current)
+bool ClassicUI::SignInAs(const std::wstring& name, const std::wstring& password)
+{
+	if (name.empty() || !m_consoleUIManager.Get())
+		return false;
+
+	int found = -1;
+	for (size_t i = 0; i < m_accounts.size() && found < 0; ++i)
 	{
-		Win98Dialog::ShowCredential(account);
-		return;
+		if (m_accounts[i].user.Get() && SameName(m_accounts[i], name))
+			found = static_cast<int>(i);
 	}
+	// A name not listed can still be typed into the method that takes names
+	for (size_t i = 0; i < m_accounts.size() && found < 0; ++i)
+	{
+		if (!m_accounts[i].user.Get())
+			found = static_cast<int>(i);
+	}
+	if (found < 0)
+		return false;
+
+	// A locked computer changes user by going back to the logon screen
+	if (CanSwitchUser() && found != m_current)
+	{
+		SwitchUser();
+		return true;
+	}
+
+	const ClassicAccount account = m_accounts[found];
+
+	// Choosing the account already chosen changes nothing, so sign in now
+	if (found == m_current)
+	{
+		Win98Dialog::SignIn(account, name, password);
+		return true;
+	}
+
+	ForgetTyped();
+	m_wantedAccount = account.name;
+	m_wantedName = name;
+	m_wantedPassword = password;
 
 	ComPtr<IInspectable> chosen;
 	if (account.user.Get())
 		LOG_IF_FAILED(account.user.As(&chosen));
 	else
 		LOG_IF_FAILED(account.credential.As(&chosen));
-	LOG_IF_FAILED(m_consoleUIManager->m_credProvDataModel->put_SelectedUserOrV1Credential(
-		account.user.Get() ? static_cast<IInspectable*>(account.user.Get()) : chosen.Get()));
+	LOG_IF_FAILED(m_consoleUIManager->m_credProvDataModel->put_SelectedUserOrV1Credential(chosen.Get()));
+	return true;
+}
+
+void ClassicUI::ForgetTyped()
+{
+	if (!m_wantedPassword.empty())
+		SecureZeroMemory(&m_wantedPassword[0], m_wantedPassword.size() * sizeof(wchar_t));
+	m_wantedPassword.clear();
+	m_wantedName.clear();
+	m_wantedAccount.clear();
 }
 
 bool ClassicUI::CanSwitchUser() const
@@ -260,4 +435,10 @@ void ClassicUI::ShutDownNow(DWORD flags)
 {
 	if (EnableShutdownPrivilege())
 		LOG_IF_WIN32_ERROR(InitiateShutdownW(nullptr, nullptr, 0, flags, 0));
+}
+
+void ClassicUI::StandBy()
+{
+	if (EnableShutdownPrivilege())
+		LOG_IF_WIN32_BOOL_FALSE(SetSuspendState(FALSE, FALSE, FALSE));
 }
