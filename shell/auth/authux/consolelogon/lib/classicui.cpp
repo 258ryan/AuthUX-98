@@ -80,6 +80,7 @@ HRESULT ClassicUI::Create()
 {
 	// Classic controls and window frames throughout this process
 	SetThemeAppProperties(0);
+	UseClassicEffects();
 
 	WNDCLASSEXW windowClass = { sizeof(windowClass) };
 	windowClass.lpfnWndProc = WindowProc;
@@ -93,6 +94,7 @@ HRESULT ClassicUI::Create()
 	ui->m_window = CreateWindowExW(0, c_className, L"Windows Logon", WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN,
 		0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), nullptr, nullptr, HINST_THISCOMPONENT, nullptr);
 	RETURN_LAST_ERROR_IF_NULL(ui->m_window);
+	DisableTransitions(ui->m_window);
 
 	ui->m_theme.Load();
 

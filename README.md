@@ -95,6 +95,14 @@ Only classic colours and the wallpaper are used, not visual styles, fonts or
 sizes. A locked computer keeps the signed in user's colours, with the logon
 screen's background. Run the script again after changing your theme.
 
+## Animations
+
+Window transitions are off on the logon screen. While nobody is signed in, so are
+menu and list animations, shadows and font smoothing. A signed in user's own
+settings are not changed, and a locked computer keeps them. Import
+`win98-logon-flow.reg` to also skip the first sign-in animation and the lock
+screen.
+
 ## Recovery
 
 If you cannot sign in, restore the snapshot. Without one, open a command prompt in

@@ -2,11 +2,13 @@
 #include "theme.h"
 
 #include <WtsApi32.h>
+#include <dwmapi.h>
 
 #include <cstdio>
 #include <string>
 
 #pragma comment(lib, "wtsapi32.lib")
+#pragma comment(lib, "dwmapi.lib")
 
 namespace
 {
@@ -100,6 +102,39 @@ namespace
 		if (count)
 			LOG_IF_WIN32_BOOL_FALSE(SetSysColors(count, indexes, colors));
 	}
+}
+
+void UseClassicEffects()
+{
+	// These belong to the whole session, so a signed in user's are left alone
+	if (!NobodySignedIn())
+		return;
+
+	ANIMATIONINFO animation = { sizeof(animation), 0 };
+	LOG_IF_WIN32_BOOL_FALSE(SystemParametersInfoW(SPI_SETANIMATION, sizeof(animation), &animation, 0));
+	LOG_IF_WIN32_BOOL_FALSE(SystemParametersInfoW(SPI_SETFONTSMOOTHING, FALSE, nullptr, 0));
+
+	// Each of these takes FALSE in place of the pointer
+	const UINT off[] =
+	{
+		SPI_SETCLIENTAREAANIMATION,
+		SPI_SETCOMBOBOXANIMATION,
+		SPI_SETCURSORSHADOW,
+		SPI_SETDROPSHADOW,
+		SPI_SETFLATMENU,
+		SPI_SETLISTBOXSMOOTHSCROLLING,
+		SPI_SETMENUANIMATION,
+		SPI_SETSELECTIONFADE,
+		SPI_SETTOOLTIPANIMATION,
+	};
+	for (UINT setting : off)
+		LOG_IF_WIN32_BOOL_FALSE(SystemParametersInfoW(setting, 0, nullptr, 0));
+}
+
+void DisableTransitions(HWND window)
+{
+	const BOOL disabled = TRUE;
+	LOG_IF_FAILED(DwmSetWindowAttribute(window, DWMWA_TRANSITIONS_FORCEDISABLED, &disabled, sizeof(disabled)));
 }
 
 void Theme::Load()

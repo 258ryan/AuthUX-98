@@ -200,6 +200,7 @@ namespace
 	void PrepareWindow(HWND dialog)
 	{
 		SetWindowTheme(dialog, L" ", L" ");
+		DisableTransitions(dialog);
 		EnumChildWindows(dialog, UseClassicControls, 0);
 
 		RECT rc;
@@ -522,6 +523,7 @@ namespace
 			&& wcscmp(name, L"#32770") == 0)
 		{
 			g_dialog = window;
+			DisableTransitions(window);
 		}
 		return CallNextHookEx(g_messageHook, code, wParam, lParam);
 	}
