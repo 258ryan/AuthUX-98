@@ -178,6 +178,7 @@
     <ClCompile Include="shell\auth\authux\consolelogon\lib\OptionalDependencyProvider.cpp" />
     <ClCompile Include="shell\auth\authux\consolelogon\lib\win98dialog.cpp" />
     <ClCompile Include="shell\auth\authux\consolelogon\lib\classicui.cpp" />
+    <ClCompile Include="shell\auth\authux\consolelogon\lib\theme.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="resource.h" />
@@ -210,6 +211,7 @@
     <ClInclude Include="shell\auth\authux\consolelogon\lib\optionaldependencyprovider.h" />
     <ClInclude Include="shell\auth\authux\consolelogon\lib\win98dialog.h" />
     <ClInclude Include="shell\auth\authux\consolelogon\lib\classicui.h" />
+    <ClInclude Include="shell\auth\authux\consolelogon\lib\theme.h" />
     <ClInclude Include="shell\auth\authux\consolelogon\lib\regutil.h" />
   </ItemGroup>
   <ItemGroup>

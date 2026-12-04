@@ -48,7 +48,7 @@ The screen follows Windows 98's own sequence:
 
 | Moment | Shown |
 |---|---|
-| Logon | Desktop colour and the 98 logon dialog. Type the user name and password; **Cancel** opens Shut Down Windows |
+| Logon | Desktop colour and the 98 logon dialog. Type the user name and password; **Cancel** opens Shut Down Windows, if policy allows shutting down without logging on |
 | Locked | The logon dialog straight away. A key or click asks again |
 | Ctrl+Alt+Del while logged on | Close Program. **End Task** ends at once, a second Ctrl+Alt+Del restarts |
 | Logging on and off | Desktop colour. Text appears only for update progress |
@@ -57,7 +57,7 @@ The screen follows Windows 98's own sequence:
 
 Import `win98-logon-flow.reg` as administrator so that Windows asks for a user
 name and password as 98 did. `undo-logon-flow.reg` reverses it. The last name
-typed is filled in next time.
+that signed in successfully is filled in next time.
 
 Optional files, each from your own copy of Windows 98, placed in
 `C:\Windows\System32` under these names:
@@ -72,6 +72,28 @@ Optional files, each from your own copy of Windows 98, placed in
 Without them the dialogs use the same layouts built in. A PIN is typed into the
 box labelled Password. Changing a password and other Ctrl+Alt+Del choices of
 Windows 10 are not on Close Program, use Settings or the Start menu.
+
+## Theme and wallpaper
+
+When nobody is signed in, such as after starting the computer, Windows has no
+user's colours to show. `set-theme.ps1` gives the logon screen its own. Run it in
+an administrator PowerShell, signed in as the user whose look you want:
+
+```cmd
+powershell -ExecutionPolicy Bypass -File set-theme.ps1
+```
+
+| Arguments | Result |
+|---|---|
+| none | Your current colours and wallpaper |
+| `-Theme file.theme` | The colours and wallpaper listed in a theme file |
+| `-Wallpaper photo.jpg -Style Fill` | Your own picture: `Center`, `Tile`, `Stretch`, `Fit` or `Fill` |
+| `-BackgroundColor "58 110 165" -Wallpaper ""` | A plain colour |
+| `-Reset` | Teal background again |
+
+Only classic colours and the wallpaper are used, not visual styles, fonts or
+sizes. A locked computer keeps the signed in user's colours, with the logon
+screen's background. Run the script again after changing your theme.
 
 ## Recovery
 

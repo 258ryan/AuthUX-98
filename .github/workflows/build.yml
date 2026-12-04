@@ -21,12 +21,18 @@ jobs:
       run: nuget restore packages.config -PackagesDirectory packages
     - name: Build for Windows 10 2004 to 22H2
       run: msbuild AuthUX.sln /m /p:Configuration=Release.VB /p:Platform=x64
+    - name: Check PowerShell syntax
+      shell: powershell
+      run: |
+        $errors = $null
+        [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path scripts/set-theme.ps1), [ref]$null, [ref]$errors) | Out-Null
+        if ($errors) { $errors; exit 1 }
     - name: Collect files
       shell: pwsh
       run: |
         New-Item -ItemType Directory out | Out-Null
         Copy-Item x64/Release.VB/AuthUX.dll out/
-        Copy-Item scripts/*.cmd, scripts/*.reg, LICENSE, README.md out/
+        Copy-Item scripts/*.cmd, scripts/*.reg, scripts/*.ps1, LICENSE, README.md out/
     - uses: actions/upload-artifact@v4
       with:
         name: AuthUX98-VB-x64

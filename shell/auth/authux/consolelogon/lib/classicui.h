@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "logonviewmanager.h"
+#include "theme.h"
 
 // One account, or a sign in method that belongs to no account, on the logon screen
 struct ClassicAccount
@@ -16,7 +17,7 @@ struct ClassicAccount
 	std::wstring name;
 };
 
-// The logon screen: a window showing 98's desktop colour or shut down picture,
+// The logon screen: a window showing the desktop background or shut down picture,
 // with its dialogs on top (win98dialog.cpp). As on 98 there is no account list
 // and no status box. Everything here belongs to the UI thread.
 class ClassicUI
@@ -62,8 +63,15 @@ public:
 	void Paint(HDC dc);
 	void Unlock();
 
+	// The name is remembered only if signing in with it succeeds, so that a
+	// password typed in the wrong box is never saved
+	void NameTyped(const std::wstring& name) { m_typedName = name; }
+	void SignInReported(bool succeeded);
+
+	// Whether Shut Down Windows may be offered before anyone has signed in
+	bool CanShutDownFromLogon() const;
+
 	static std::wstring LastUser();
-	static void RememberUser(const std::wstring& name);
 
 private:
 	HWND m_window = nullptr;
@@ -79,6 +87,9 @@ private:
 	std::wstring m_wantedAccount;
 	std::wstring m_wantedName;
 	std::wstring m_wantedPassword;
+
+	std::wstring m_typedName; // waiting for the result of signing in
+	Theme m_theme;
 
 	void SetBackdrop(const std::wstring& text, bool locked);
 	void ForgetTyped();

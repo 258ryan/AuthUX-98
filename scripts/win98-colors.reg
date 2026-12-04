@@ -22,3 +22,7 @@ Windows Registry Editor Version 5.00
 "Menu"="192 192 192"
 "MenuText"="0 0 0"
 "Background"="0 128 128"
+
+; Have the logon screen use these
+[HKEY_LOCAL_MACHINE\SOFTWARE\AuthUX]
+"CustomTheme"=dword:00000001

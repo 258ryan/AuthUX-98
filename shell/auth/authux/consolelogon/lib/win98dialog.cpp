@@ -715,8 +715,9 @@ namespace
 		case Kind::Fields:
 			if (result == IDOK)
 			{
-				if (screen.kind == Kind::Logon && !screen.typedName.empty())
-					ClassicUI::RememberUser(screen.typedName);
+				// A name already typed is not replaced when it is signed in later
+				if (!screen.signInNow)
+					ui->NameTyped(screen.kind == Kind::Logon ? screen.typedName : std::wstring());
 
 				// A name that is not this account's goes to the account it names
 				if (screen.kind == Kind::Logon && !screen.userNameField
@@ -770,6 +771,16 @@ namespace
 			}
 			else if (!ui->CancelCredentialRequest())
 			{
+				if (!ui->CanShutDownFromLogon())
+				{
+					// Nowhere to go, so ask again
+					if (screen.account.credential)
+						Win98Dialog::ShowCredential(screen.account);
+					else
+						Win98Dialog::ShowLogon();
+					break;
+				}
+
 				// 98 had nowhere else to go from here either
 				Screen shutDown;
 				shutDown.kind = Kind::ShutDown;

@@ -94,6 +94,8 @@ HRESULT ClassicUI::Create()
 		0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN), nullptr, nullptr, HINST_THISCOMPONENT, nullptr);
 	RETURN_LAST_ERROR_IF_NULL(ui->m_window);
 
+	ui->m_theme.Load();
+
 	// Full path only, a picture is never taken from whatever folder is current
 	WCHAR path[MAX_PATH] = {};
 	GetSystemDirectoryW(path, ARRAYSIZE(path));
@@ -114,6 +116,7 @@ void ClassicUI::Destroy()
 	g_ui->ForgetTyped();
 	if (g_ui->m_shutdownPicture)
 		DeleteObject(g_ui->m_shutdownPicture);
+	g_ui->m_theme.Unload();
 	delete g_ui;
 	g_ui = nullptr;
 }
@@ -199,9 +202,10 @@ void ClassicUI::Paint(HDC dc)
 	const bool goingDown = m_state == LC::LogonUIState_ShuttingDown || m_state == LC::LogonUIState_Restarting;
 	const bool picture = goingDown && m_shutdownPicture;
 
-	HBRUSH background = CreateSolidBrush(picture ? RGB(0, 0, 0) : RGB(0, 128, 128));
-	FillRect(dc, &screen, background);
-	DeleteObject(background);
+	if (picture)
+		FillRect(dc, &screen, static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+	else
+		m_theme.PaintBackground(dc, screen);
 
 	if (picture)
 	{
@@ -451,8 +455,24 @@ std::wstring ClassicUI::LastUser()
 	return name;
 }
 
-void ClassicUI::RememberUser(const std::wstring& name)
+void ClassicUI::SignInReported(bool succeeded)
 {
-	LOG_IF_WIN32_ERROR(RegSetKeyValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\AuthUX", L"LastUser", REG_SZ,
-		name.c_str(), static_cast<DWORD>((name.size() + 1) * sizeof(wchar_t))));
+	if (succeeded && !m_typedName.empty())
+	{
+		LOG_IF_WIN32_ERROR(RegSetKeyValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\AuthUX", L"LastUser", REG_SZ,
+			m_typedName.c_str(), static_cast<DWORD>((m_typedName.size() + 1) * sizeof(wchar_t))));
+	}
+	if (!m_typedName.empty())
+		SecureZeroMemory(&m_typedName[0], m_typedName.size() * sizeof(wchar_t));
+	m_typedName.clear();
+}
+
+// "Shutdown: Allow system to be shut down without having to log on"
+bool ClassicUI::CanShutDownFromLogon() const
+{
+	DWORD allowed = 1;
+	DWORD size = sizeof(allowed);
+	RegGetValueW(HKEY_LOCAL_MACHINE, L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System",
+		L"ShutdownWithoutLogon", RRF_RT_REG_DWORD, nullptr, &allowed, &size);
+	return allowed != 0;
 }
